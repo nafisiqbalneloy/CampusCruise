@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" width="320" alt="CampusCruise: an orange scooter whose two wheels are the letter C">
+  <img src="docs/logo.svg" width="230" alt="CampusCruise: an orange scooter seen from the front, inside a round letter C">
 </p>
 
 <h3 align="center">Share a bike to campus with verified UIU students.</h3>
@@ -40,7 +40,7 @@ Both sides get notifications, rate each other, and can call once a seat is confi
 
 ## The design
 
-The scooter's two wheels are the letter C, for Campus Cruise, and its seat is long enough for two. Every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Red stubs go to campus, navy stubs leave it. On a trip, the scooter rolls along the road from Requested to Arrived.
+The logo is a scooter seen from the front, inside a ring that is the letter C. In the app the same scooter appears from the side: its two wheels are two Cs, for Campus Cruise, and its seat is long enough for two. Every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Red stubs go to campus, navy stubs leave it. On a trip, the scooter rolls along the road from Requested to Arrived.
 
 ## How it is built
 

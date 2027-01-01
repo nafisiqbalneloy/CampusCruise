@@ -37,7 +37,7 @@ svg.i { width: 1.45em; height: 1.45em; flex: none; fill: none; stroke: currentCo
 /* Top bar and tabs */
 .topbar { position: sticky; top: 0; z-index: 6; background: var(--sky); }
 .topbar .wrap { display: flex; align-items: center; gap: 1.5rem; height: 4rem; }
-.topbar img { display: block; height: 2.25rem; width: auto; }
+.topbar img { display: block; height: 3.1rem; width: auto; }
 .topbar nav { display: none; }
 .topbar .end { margin-left: auto; }
 .topbar .me { display: grid; place-items: center; width: 2.75rem; height: 2.75rem; border-radius: 50%; background: #fff; color: var(--navy); font-weight: 700; text-decoration: none; }

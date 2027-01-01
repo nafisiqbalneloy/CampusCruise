@@ -1,6 +1,6 @@
 // The map: OpenStreetMap drawn with Leaflet. Loaded only by pages that show one.
 import * as L from '/vendor/leaflet.js';
-import { decode } from '/geo-math.js?v=8';
+import { decode } from '/geo-math.js?v=9';
 
 const PINS = {
   start: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#15284b" stroke="#fff" stroke-width="4"/></svg>',

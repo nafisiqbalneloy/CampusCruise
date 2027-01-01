@@ -1,6 +1,6 @@
 // CampusCruise front end: vanilla ES modules, hash routing, no inline scripts or styles (strict CSP).
-import { PLACES } from '/places.js?v=8';
-import { metres, decode, nearRoad, along } from '/geo-math.js?v=8';
+import { PLACES } from '/places.js?v=9';
+import { metres, decode, nearRoad, along } from '/geo-math.js?v=9';
 
 const $ = (sel) => document.querySelector(sel);
 const app = $('#app');
@@ -132,7 +132,7 @@ function confirmSheet(title, text, yes, fn, ok) {
 /** A box that turns into a map. ready() gets the drawing helpers from map.js. */
 function mapBox(ready, { cls = '', still = true, label = 'Map' } = {}) {
   const el = h('div', { class: `map ${cls}`, role: 'region', 'aria-label': label });
-  import('/map.js?v=8').then(({ fillMap }) => maps.push(fillMap(el, ready, { still }))).catch(() => el.replaceChildren(h('p', { class: 'soft' }, 'The map didn’t load. Check your internet.')));
+  import('/map.js?v=9').then(({ fillMap }) => maps.push(fillMap(el, ready, { still }))).catch(() => el.replaceChildren(h('p', { class: 'soft' }, 'The map didn’t load. Check your internet.')));
   return el;
 }
 const spot = (r, k) => (r[`${k}_lat`] == null ? null : { lat: r[`${k}_lat`], lng: r[`${k}_lng`] });
@@ -187,7 +187,7 @@ function pickPlace(title, start, road) {
         h('p', { class: 'soft' }, 'Move the map until the pin is on your spot.'),
         h('div', { class: 'grid2' }, h('button', { class: 'plain', type: 'button', onclick: list }, 'Back to list'),
           h('button', { type: 'button', onclick: act(async () => { if (!m) return; const c = m.raw.getCenter(); choose(await nameSpot({ lat: c.lat, lng: c.lng })); }) }, 'Use this spot')));
-      import('/map.js?v=8').then(({ fillMap }) => { off = fillMap(el, (t) => {
+      import('/map.js?v=9').then(({ fillMap }) => { off = fillMap(el, (t) => {
         m = t;
         if (road) { t.road(road.path, spot(road, 'o'), spot(road, 'd')); t.fit(); }
         if (start) t.raw.setView([start.lat, start.lng], 16, { animate: false });
@@ -291,7 +291,7 @@ function renderChrome() {
   const end = !me ? h('a', { class: 'end', href: now === '#/register' ? '#/login' : '#/register' }, now === '#/register' ? 'Log in' : 'Sign up')
     : admin ? h('button', { class: 'quiet end', onclick: logOut }, 'Log out')
     : h('a', { class: 'me end', href: '#/profile', 'aria-label': `Your profile, ${me.user.name}` }, initials(me.user.name));
-  $('#topbar').replaceChildren(h('div', { class: 'wrap' }, h('a', { href: !me ? '#/login' : admin ? '#/admin' : '#/', 'aria-label': 'CampusCruise home' }, pic('/lockup.svg', 'CampusCruise')),
+  $('#topbar').replaceChildren(h('div', { class: 'wrap' }, h('a', { href: !me ? '#/login' : admin ? '#/admin' : '#/', 'aria-label': 'CampusCruise home' }, pic('/lockup.svg?v=9', 'CampusCruise')),
     h('nav', { 'aria-label': 'Main' }, links(false)), end));
   $('#tabbar').replaceChildren(...links(true));
   const title = TITLES[me ? now.split('/')[1] || '' : now === '#/register' ? 'register' : 'login'];
