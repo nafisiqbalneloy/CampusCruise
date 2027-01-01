@@ -111,9 +111,8 @@ export default async function Welcome() {
         </div>
         <div className="road pointer-events-none mt-4 h-28 desk:-mt-24 desk:h-44"><img src="/scooter-riding.svg" alt="" className="right-5 h-24 desk:right-[max(1rem,calc(50%-31rem))] desk:h-40" /></div>
       </section>
-      <footer className="bg-white pb-[env(safe-area-inset-bottom)]"><div className="wrap flex flex-wrap items-center gap-x-8 gap-y-1 py-5 text-base">
-        <p>A project by UIU students, not an official UIU service.</p>
-        <a href="https://github.com/nafisiqbalneloy/CampusCruise" className="inline-flex min-h-11 items-center underline underline-offset-4 desk:ml-auto">See the code on GitHub</a>
+      <footer className="bg-white pb-[env(safe-area-inset-bottom)]"><div className="wrap flex justify-center py-4">
+        <a href="https://github.com/nafisiqbalneloy" className="inline-flex min-h-11 items-center font-medium underline underline-offset-4">github.com/nafisiqbalneloy</a>
       </div></footer>
     </main>
   </>;
