@@ -9,7 +9,7 @@ import { useMe } from './providers';
 const TABS = [['/', 'find', 'Find'], ['/trips', 'trips', 'My trips'], ['/drive', 'drive', 'Drive'], ['/profile', 'profile', 'Profile']] as const;
 
 export const TopBar = ({ home, children }: { home: string; children: ReactNode }) => (
-  <div className="h-[calc(4rem+env(safe-area-inset-top))]"><header className="bar top-0 bg-sky pt-[env(safe-area-inset-top)] shadow-[0_2px_0_var(--color-navy)]"><div className="wrap flex h-16 items-center gap-6">
+  <div className="h-[calc(4rem+env(safe-area-inset-top))]"><header className="bar top-0 bg-sky pt-[env(safe-area-inset-top)]"><div className="wrap flex h-16 items-center gap-6">
     <Link href={home} aria-label="CampusCruise home"><img src="/lockup.svg" alt="CampusCruise" className="h-[3.1rem] w-auto" /></Link>{children}
   </div></header></div>
 );
