@@ -1,6 +1,7 @@
 'use client';
 // Log in and sign up: the road on one side, the form on the other.
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { api, send } from '@/lib/api';
 import { TopBar } from './header';
 import { ActionButton, Field, Form } from './ui';
@@ -8,10 +9,14 @@ import { ActionButton, Field, Form } from './ui';
 // A full page load, so the server hands over everything about the person who just came in.
 const enter = async () => { window.location.assign('/'); await new Promise(() => {}); };
 
+/** Opens the app as a made-up student. */
+export const TryButton = ({ as, children }: { as: 'rider' | 'driver'; children: ReactNode }) => (
+  <ActionButton look="plain" work={async () => { await send(api.demo.$post({ json: { as } })); await enter(); }}>{children}</ActionButton>
+);
+
 export function Door({ joining, demo }: { joining?: boolean; demo?: boolean }) {
-  const look = (as: 'rider' | 'driver') => async () => { await send(api.demo.$post({ json: { as } })); await enter(); };
   return <>
-    <TopBar home="/login"><Link href={joining ? '/login' : '/register'} className="ml-auto inline-flex min-h-11 items-center underline underline-offset-4">{joining ? 'Log in' : 'Sign up'}</Link></TopBar>
+    <TopBar home="/"><Link href={joining ? '/login' : '/register'} className="ml-auto inline-flex min-h-11 items-center underline underline-offset-4">{joining ? 'Log in' : 'Sign up'}</Link></TopBar>
     <main className="-mb-20 grid min-h-[calc(100dvh-4rem)] grid-rows-[auto_auto_1fr] bg-sky desk:mb-0 desk:grid-cols-[1.2fr_1fr] desk:grid-rows-[1fr_auto_1fr]">
       <p className="mx-auto max-w-104 px-5 pt-6 pb-1 text-[1.7rem]/[1.12] font-bold tracking-[-0.01em] text-balance desk:mx-0 desk:max-w-none desk:self-end desk:pr-8 desk:pl-[max(2rem,calc(50vw-31rem))] desk:text-[3.1rem]/[1.12]">Share a bike to campus with verified UIU students.</p>
       <div className="road h-[6.4rem] desk:h-60"><img src="/scooter.svg" alt="" className="left-5 h-22 desk:left-[max(2rem,calc(50vw-31rem))] desk:h-56" /></div>
@@ -33,7 +38,7 @@ export function Door({ joining, demo }: { joining?: boolean; demo?: boolean }) {
           </Form>
           <p className="mt-4">{joining ? 'Already have an account? ' : 'New here? '}<Link href={joining ? '/login' : '/register'}>{joining ? 'Log in' : 'Create an account'}</Link></p>
           {demo && <div className="stack mt-8"><p>Just looking? Try it with a made-up student.</p>
-            <div className="grid grid-cols-2 gap-3 *:px-2"><ActionButton look="plain" work={look('rider')}>Try as rider</ActionButton><ActionButton look="plain" work={look('driver')}>Try as driver</ActionButton></div></div>}
+            <div className="grid grid-cols-2 gap-3 *:px-2"><TryButton as="rider">Try as rider</TryButton><TryButton as="driver">Try as driver</TryButton></div></div>}
         </div>
       </div>
     </main>

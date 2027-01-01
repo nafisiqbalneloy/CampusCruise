@@ -19,7 +19,9 @@ export function proxy(req: NextRequest) {
   const headers = new Headers(req.headers);
   headers.set('x-nonce', nonce);
   headers.set('Content-Security-Policy', csp);
-  const res = NextResponse.next({ request: { headers } });
+  // Without a login cookie, "/" is the front page.
+  const visiting = req.nextUrl.pathname === '/' && !req.cookies.has('cc_session');
+  const res = visiting ? NextResponse.rewrite(new URL('/welcome', req.url), { request: { headers } }) : NextResponse.next({ request: { headers } });
   res.headers.set('Content-Security-Policy', csp);
   return res;
 }

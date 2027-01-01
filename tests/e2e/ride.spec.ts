@@ -129,6 +129,23 @@ test('a new student waits for an admin, who lets them in', async ({ browser, con
   expect(errors).toEqual([]);
 });
 
+test('visitors see what it is, and can look around', async ({ page }) => {
+  errors.length = 0;
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.route(/openfreemap|tile\.openstreetmap/, (r) => r.abort());
+  await page.goto('/');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Share a bike to campus.');
+  await expect(page).toHaveURL('/'); await fits(page);
+  await page.getByRole('link', { name: 'Log in' }).click();
+  await expect(page).toHaveURL('/login');
+  await page.getByRole('link', { name: 'CampusCruise home' }).click();
+  await page.getByRole('button', { name: 'Try the demo' }).click();
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Where to');
+  await page.goto('/welcome');
+  await expect(page).toHaveURL('/');
+  expect(errors).toEqual([]);
+});
+
 test('the front door is locked and guarded', async ({ page, request }) => {
   await page.goto('/drive');
   await expect(page).toHaveURL('/login');

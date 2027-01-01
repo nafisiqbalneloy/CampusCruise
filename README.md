@@ -5,7 +5,7 @@
 <h3 align="center">Share a bike to campus with verified UIU students.</h3>
 
 <p align="center">
-  <a href="https://campuscruise-ten.vercel.app"><b>Open the app</b></a>. No account needed: press "Try as rider" or "Try as driver".
+  <a href="https://campuscruise-ten.vercel.app"><b>Open the app</b></a>. No account needed: press "Try the demo" on the front page.
 </p>
 
 ![Finding a ride: bus-ticket ride cards next to a map of Dhaka with each ride's road and fare](docs/screenshots/desktop.jpg)
