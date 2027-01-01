@@ -50,7 +50,7 @@ The prototype is now a real full-stack app: a mobile-first web app (installable 
 
 ### The design
 
-The logo is an old-style scooter whose two wheels are the letter C, for Campus Cruise, with a seat long enough for two. In the app every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Orange stubs go to campus, dark stubs leave it. On a trip, the scooter moves along the road from Requested to Arrived.
+The logo is an old-style scooter whose two wheels are the letter C, for Campus Cruise, with a seat long enough for two. In the app every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Orange stubs go to campus, peach stubs leave it. On a trip, the scooter moves along the road from Requested to Arrived.
 
 There are three kinds of users: **riders** find a seat, **drivers** post rides, and **admins** check student IDs and licences and answer reports and SOS alerts.
 

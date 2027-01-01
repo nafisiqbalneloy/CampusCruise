@@ -133,7 +133,7 @@ const back = (href, text) => h('a', { class: 'back', href }, icon('back'), text)
 const empty = (text, ...action) => h('div', { class: 'empty' }, pic('/scooter.svg'), h('p', {}, text), ...action);
 const page = (...kids) => h('div', { class: 'wrap page' }, ...kids);
 
-// Orange ticket = to campus, navy ticket = from campus.
+// Orange ticket = to campus, peach ticket = from campus.
 const direction = (r) => (/uiu|united international/i.test(r.destination) ? '' : /uiu|united international/i.test(r.origin) ? ' out' : ' other');
 function ticket(r, { link = true, fare = r.fare, unit = 'a seat', foot } = {}) {
   const d = parse(r.depart_at);
@@ -161,18 +161,20 @@ function progress(booking, ride) {
 
 // ---------- frame ----------
 const logOut = act(async () => { await api('POST', '/logout'); me = null; location.hash = '#/login'; });
+const initials = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
+const TITLES = { '': 'Find a ride', ride: 'Ride', chat: 'Your trip', rate: 'Rate the ride', trips: 'My trips', drive: 'Drive', profile: 'Profile', admin: 'Admin', login: 'Log in', register: 'Create an account' };
 function renderChrome() {
-  const bar = $('#topbar'), tabs = $('#tabbar');
-  bar.replaceChildren(); tabs.replaceChildren();
-  if (!me) return;
-  const admin = me.user.role === 'admin';
-  const items = admin ? [] : [['#/', 'find', 'Find'], ['#/trips', 'trips', 'My trips'], ['#/drive', 'drive', 'Drive'], ['#/profile', 'profile', 'Profile']];
-  const now = location.hash || '#/';
+  const now = location.hash || '#/', admin = me?.user.role === 'admin';
+  const items = !me || admin ? [] : [['#/', 'find', 'Find'], ['#/trips', 'trips', 'My trips'], ['#/drive', 'drive', 'Drive'], ['#/profile', 'profile', 'Profile']];
   const links = (withIcon) => items.map(([href, name, text]) => h('a', { href, 'aria-current': now === href ? 'page' : null }, withIcon ? icon(name) : null, text));
-  bar.append(h('div', { class: 'wrap' }, h('a', { href: admin ? '#/admin' : '#/', 'aria-label': 'CampusCruise home' }, pic('/wordmark.svg', 'CampusCruise')),
-    h('nav', { 'aria-label': 'Main' }, links(false)),
-    admin ? h('button', { class: 'quiet end', onclick: logOut }, 'Log out') : null));
-  tabs.append(...links(true));
+  const end = !me ? h('a', { class: 'end', href: now === '#/register' ? '#/login' : '#/register' }, now === '#/register' ? 'Log in' : 'Sign up')
+    : admin ? h('button', { class: 'quiet end', onclick: logOut }, 'Log out')
+    : h('a', { class: 'me end', href: '#/profile', 'aria-label': `Your profile, ${me.user.name}` }, initials(me.user.name));
+  $('#topbar').replaceChildren(h('div', { class: 'wrap' }, h('a', { href: !me ? '#/login' : admin ? '#/admin' : '#/', 'aria-label': 'CampusCruise home' }, pic('/lockup.svg', 'CampusCruise')),
+    h('nav', { 'aria-label': 'Main' }, links(false)), end));
+  $('#tabbar').replaceChildren(...links(true));
+  const title = TITLES[me ? now.split('/')[1] || '' : now === '#/register' ? 'register' : 'login'];
+  document.title = title ? `${title} | CampusCruise` : 'CampusCruise';
 }
 
 async function loadMe() { try { me = await api('GET', '/me'); } catch { me = null; } }
@@ -206,8 +208,8 @@ function authPage(reg) {
   const look = (as, text) => h('button', { class: 'plain', type: 'button', onclick: act(async () => { await api('POST', '/demo', { as }); await loadMe(); location.hash = '#/'; }) }, text);
   if (!reg) api('GET', '/demo').then(({ on }) => { if (on) demo.append(h('p', { class: 'sub' }, 'Just looking? Try it with a made-up student.'), h('div', { class: 'grid2' }, look('rider', 'Try as rider'), look('driver', 'Try as driver'))); }).catch(() => {});
   return h('div', { class: 'door' },
-    h('div', { class: 'sign' }, pic('/logo.svg', 'CampusCruise'), h('p', {}, 'Share a bike to campus with verified UIU students.')),
-    h('div', { class: 'road' }),
+    h('div', { class: 'sign' }, h('p', {}, 'Share a bike to campus with verified UIU students.')),
+    h('div', { class: 'road' }, pic('/scooter.svg')),
     h('div', { class: 'form' }, h('form', { class: 'stack', onsubmit: submit },
       h('h1', {}, reg ? 'Create your account' : 'Log in'),
       ...(reg ? [f.name, f.email, f.sid, f.phone, f.pw] : [f.email, f.pw]).map((x) => x.node),
@@ -259,7 +261,7 @@ async function findPage() {
       h('div', { class: 'wrap' }, h('h1', {}, h('span', {}, 'Where to,'), ` ${me.user.name.split(' ')[0]}?`),
         h('form', { class: 'trip', onsubmit: act(run) },
           h('div', { class: 'fromto' }, h('div', {}, h('label', { for: 'from' }, 'From'), from), h('div', {}, h('label', { for: 'to' }, 'To'), to),
-            h('button', { class: 'navy', type: 'button', 'aria-label': 'Swap from and to', onclick: () => { [from.value, to.value] = [to.value, from.value]; run(); } }, icon('swap'))),
+            h('button', { class: 'swap', type: 'button', 'aria-label': 'Swap from and to', onclick: () => { [from.value, to.value] = [to.value, from.value]; run(); } }, icon('swap'))),
           days, pick,
           h('div', { class: 'grid2' }, fare, h('button', { type: 'submit' }, 'Find rides')))),
       h('div', { class: 'road' }, pic('/scooter.svg'))),
@@ -422,7 +424,7 @@ function trackCard(ride) {
 const whereAmI = (ms) => new Promise((res) => (navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res(p.coords), () => res(null), { timeout: ms }) : res(null)));
 function sosCard(ride) {
   return h('div', { class: 'panel sos stack' }, h('h3', {}, 'Feeling unsafe?'), h('p', {}, 'In danger right now? Call 999 first. This sends the admins your name and location.'),
-    h('button', { class: 'block', onclick: () => confirmSheet('Send an SOS?', 'The CampusCruise admins get your name, this ride and your location.', 'Send SOS now', async () => {
+    h('button', { class: 'block danger', onclick: () => confirmSheet('Send an SOS?', 'The CampusCruise admins get your name, this ride and your location.', 'Send SOS now', async () => {
       const pos = await whereAmI(4000);
       await api('POST', '/sos', { ride_id: ride.id, lat: pos?.latitude, lng: pos?.longitude, message: 'SOS from ride' });
     }, 'SOS sent. In danger? Call 999.') }, 'Send SOS'));
@@ -522,7 +524,7 @@ function profilePage() {
   return page(h('div', { class: 'cols' },
     h('div', { class: 'stack' },
       h('div', { class: 'idcard' }, h('div', { class: 'top' }, pic('/wordmark.svg', '')),
-        h('div', { class: 'body' }, h('div', { class: 'initials', 'aria-hidden': 'true' }, u.name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('')),
+        h('div', { class: 'body' }, h('div', { class: 'initials', 'aria-hidden': 'true' }, initials(u.name)),
           h('div', {}, h('h1', {}, u.name), h('p', {}, `ID ${u.student_id}`), h('p', { class: 'soft' }, me.rating?.n ? `Rated ${rated(me.rating)}` : 'No ratings yet'), isDriver() ? h('p', { class: 'soft' }, `Drives a ${me.vehicle.model}`) : null)),
         h('span', { class: 'stamp' + stamp[0] }, stamp[1])),
       h('form', { class: 'panel stack', onsubmit: act(async () => { await api('PUT', '/me', { name: name.el.value, phone: phone.el.value }); await loadMe(); await reload(); }, 'Saved') },
@@ -580,7 +582,7 @@ async function adminPage() {
   }
   await draw();
   every(15000, () => { if (!document.querySelector('dialog')) draw().catch(() => {}); });
-  return page(h('div', { class: 'head' }, h('h1', {}, 'Needs you'), total), counts, body);
+  return page(h('div', { class: 'head' }, h('h1', {}, 'To check'), total), counts, body);
 }
 
 // ---------- router ----------
