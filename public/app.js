@@ -1,6 +1,6 @@
 // CampusCruise front end: vanilla ES modules, hash routing, no inline scripts or styles (strict CSP).
-import { PLACES } from '/places.js?v=7';
-import { metres, decode, nearRoad, along } from '/geo-math.js?v=7';
+import { PLACES } from '/places.js?v=8';
+import { metres, decode, nearRoad, along } from '/geo-math.js?v=8';
 
 const $ = (sel) => document.querySelector(sel);
 const app = $('#app');
@@ -132,7 +132,7 @@ function confirmSheet(title, text, yes, fn, ok) {
 /** A box that turns into a map. ready() gets the drawing helpers from map.js. */
 function mapBox(ready, { cls = '', still = true, label = 'Map' } = {}) {
   const el = h('div', { class: `map ${cls}`, role: 'region', 'aria-label': label });
-  import('/map.js?v=7').then(({ fillMap }) => maps.push(fillMap(el, ready, { still }))).catch(() => el.replaceChildren(h('p', { class: 'soft' }, 'The map didn’t load. Check your internet.')));
+  import('/map.js?v=8').then(({ fillMap }) => maps.push(fillMap(el, ready, { still }))).catch(() => el.replaceChildren(h('p', { class: 'soft' }, 'The map didn’t load. Check your internet.')));
   return el;
 }
 const spot = (r, k) => (r[`${k}_lat`] == null ? null : { lat: r[`${k}_lat`], lng: r[`${k}_lng`] });
@@ -187,7 +187,7 @@ function pickPlace(title, start, road) {
         h('p', { class: 'soft' }, 'Move the map until the pin is on your spot.'),
         h('div', { class: 'grid2' }, h('button', { class: 'plain', type: 'button', onclick: list }, 'Back to list'),
           h('button', { type: 'button', onclick: act(async () => { if (!m) return; const c = m.raw.getCenter(); choose(await nameSpot({ lat: c.lat, lng: c.lng })); }) }, 'Use this spot')));
-      import('/map.js?v=7').then(({ fillMap }) => { off = fillMap(el, (t) => {
+      import('/map.js?v=8').then(({ fillMap }) => { off = fillMap(el, (t) => {
         m = t;
         if (road) { t.road(road.path, spot(road, 'o'), spot(road, 'd')); t.fit(); }
         if (start) t.raw.setView([start.lat, start.lng], 16, { animate: false });
@@ -258,6 +258,7 @@ function ticket(r, { link = true, fare = r.fare, unit = 'a seat', foot } = {}) {
   const d = parse(r.depart_at);
   return h(link ? 'a' : 'div', { class: 'ticket' + direction(r), href: link ? `#/ride/${r.id}` : null },
     h('div', {},
+      r.demo ? h('span', { class: 'demotag' }, 'Demo ride') : null,
       r.match ? h('span', { class: 'match' }, `${Math.min(99, r.match)}% match with your classes`) : null,
       h('time', { datetime: d.toISOString() }, clock(d), h('span', {}, day(d))),
       h('ol', { class: 'stops', 'aria-label': 'From and to' }, h('li', {}, r.origin), h('li', {}, r.destination)),
