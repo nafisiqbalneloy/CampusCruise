@@ -14,7 +14,7 @@ const notFound = (m = 'Not found') => new HttpError(404, m);
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.ico': 'image/x-icon', '.woff2': 'font/woff2',
 };
 
 const SECURITY_HEADERS = {
@@ -187,7 +187,7 @@ export function createApp({ dbFile = ':memory:', publicDir, secret, allowedDomai
     const args = [];
     if (from) { sql += ' AND origin LIKE ?'; args.push(`%${from}%`); }
     if (to) { sql += ' AND destination LIKE ?'; args.push(`%${to}%`); }
-    if (date) { sql += ' AND date(depart_at)=?'; args.push(date); }
+    if (date) { sql += " AND date(depart_at,'+6 hours')=?"; args.push(date); }
     if (max_fare) { sql += ' AND fare<=?'; args.push(int(max_fare, 'Max fare', 0, 100000)); }
     sql += ' ORDER BY depart_at LIMIT 100';
     const rides = db.prepare(sql).all(...args).map(rideView).filter(r => r.seats_left > 0);

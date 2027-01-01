@@ -1,10 +1,14 @@
 {
-  "name": "Campus-Cruise",
-  "short_name": "Cruise",
-  "description": "Verified, students-only bike ride-sharing for UIU",
+  "name": "CampusCruise",
+  "short_name": "CampusCruise",
+  "description": "Bike rides to and from campus with verified UIU students",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#fff7f1",
-  "theme_color": "#f26a1b",
-  "icons": [{ "src": "/logo.png", "sizes": "456x456", "type": "image/png", "purpose": "any" }]
+  "background_color": "#c4e1ea",
+  "theme_color": "#c4e1ea",
+  "icons": [
+    { "src": "/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/icon-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
 }

@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="docs/logo.png" width="140" alt="Campus-Cruise logo">
+  <img src="docs/logo.svg" width="300" alt="CampusCruise logo: a red scooter whose two wheels are the letter C">
 </p>
 
-# 🏍️ Campus-Cruise
+# CampusCruise
 
 **A verified, students-only ride-sharing platform for United International University (UIU).**
 Students with bikes offer rides, fellow students book them, and everyone stays inside a trusted campus community.
@@ -38,11 +38,23 @@ Commuting to campus is expensive, slow and sometimes unsafe. Commercial apps suc
 The prototype is now a real full-stack app: a mobile-first web app (installable as a PWA) backed by a REST API and a SQLite database, with **zero npm dependencies** (Node 22+ only).
 
 <p>
-  <img src="docs/screenshots/login.png" width="180" alt="Login">
-  <img src="docs/screenshots/find-rides.png" width="180" alt="Find rides">
-  <img src="docs/screenshots/ride-details.png" width="180" alt="Ride details">
-  <img src="docs/screenshots/admin.png" width="180" alt="Admin dashboard">
+  <img src="docs/screenshots/login.png" width="200" alt="Log in">
+  <img src="docs/screenshots/find-a-ride.png" width="200" alt="Find a ride">
+  <img src="docs/screenshots/trip.png" width="200" alt="A trip on the road, with chat">
+  <img src="docs/screenshots/driver.png" width="200" alt="Driver's rides">
 </p>
+
+![Finding a ride on a computer](docs/screenshots/desktop.png)
+
+![Admin page](docs/screenshots/admin.png)
+
+### The design
+
+The logo is an old-style scooter whose two wheels are the letter C, for Campus Cruise, with a seat long enough for two. In the app every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Red stubs go to campus, navy stubs leave it. On a trip, the scooter moves along the road from Requested to Arrived.
+
+There are three kinds of users: **riders** find a seat, **drivers** post rides, and **admins** check student IDs and licences and answer reports and SOS alerts.
+
+Fonts: [Jost](https://github.com/indestructible-type/Jost) in the app and Molle for the name in the logo, both under the SIL Open Font License.
 
 ### Run it
 

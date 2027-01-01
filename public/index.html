@@ -3,19 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f26a1b">
-  <title>Campus-Cruise · UIU bike rides</title>
-  <meta name="description" content="Verified, students-only bike ride-sharing for United International University.">
-  <link rel="icon" href="/logo.png">
+  <meta name="theme-color" content="#c4e1ea">
+  <title>CampusCruise</title>
+  <meta name="description" content="Bike rides to and from campus with verified UIU students.">
+  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="preload" href="/fonts/jost.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
   <header class="topbar" id="topbar"></header>
-  <main id="app" class="page" aria-live="polite"></main>
+  <main id="app" aria-live="polite"></main>
   <nav class="tabbar" id="tabbar" aria-label="Main"></nav>
   <div id="toast" class="toast" role="status"></div>
-  <noscript><p class="page">Campus-Cruise needs JavaScript.</p></noscript>
+  <datalist id="places">
+    <option value="UIU Campus"><option value="Aftabnagar"><option value="Badda"><option value="Banani"><option value="Bashundhara"><option value="Dhanmondi"><option value="Gulshan"><option value="Khilgaon"><option value="Mirpur"><option value="Mohammadpur"><option value="Natun Bazar"><option value="Rampura"><option value="Uttara">
+  </datalist>
+  <noscript><p>CampusCruise needs JavaScript.</p></noscript>
   <script type="module" src="/app.js"></script>
 </body>
 </html>
