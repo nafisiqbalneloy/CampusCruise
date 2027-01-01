@@ -1,5 +1,14 @@
 node_modules/
+.next/
+next-env.d.ts
 data/
+test-results/
+playwright-report/
 .env
+.env.*
+!.env.example
 *.log
+*.tsbuildinfo
 .DS_Store
+.vercel
+public/map/

@@ -1,0 +1,8 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.12/schema.json",
+  "files": { "includes": ["src/**", "scripts/**", "tests/**", "*.ts", "*.mjs", "public/sw.js", "!src/app/icon.svg"] },
+  "formatter": { "enabled": false },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "assist": { "enabled": false },
+  "linter": { "rules": { "preset": "recommended", "complexity": { "noImportantStyles": "off" }, "style": { "noNonNullAssertion": "off" }, "performance": { "noImgElement": "off" }, "security": { "noDangerouslySetInnerHtml": "error" } } }
+}

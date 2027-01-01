@@ -1,0 +1,67 @@
+@import "tailwindcss";
+@import "maplibre-gl/dist/maplibre-gl.css" layer(base);
+
+@theme {
+  --color-navy: #15284b;
+  --color-navy-deep: #0d1b35;
+  --color-red: #c92d20;
+  --color-red-deep: #a92318;
+  --color-sky: #c4e1ea;
+  --color-mist: #e8f1f4;
+  --color-line: #b9ccd6;
+  --color-soft: #50617e;
+  --color-hint: #5f7089;
+  --color-lamp: #ffc46b;
+  --color-teal: #35667d;
+  --color-go: #17694a;
+  --color-wait: #8a5600;
+  --color-alert: #b3261e;
+  --font-sans: var(--font-jost), "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif;
+  --breakpoint-desk: 52rem;
+  --radius-card: 0.9rem;
+  --radius-control: 0.7rem;
+}
+
+@layer base {
+  body { @apply min-h-dvh bg-mist pb-[calc(5rem+env(safe-area-inset-bottom))] font-sans text-[1.0625rem]/[1.45] text-navy desk:pb-0; }
+  h1 { @apply text-[clamp(2.1rem,7vw,3.1rem)]/[1.02] font-bold tracking-[-0.015em] text-balance; }
+  h2 { @apply text-[1.45rem]/[1.15] font-bold; }
+  h3 { @apply text-[1.15rem]/[1.2] font-bold; }
+  p a { @apply underline underline-offset-[0.18em]; }
+  label { @apply mb-1 block font-medium; }
+  button, select { cursor: pointer; }
+  button { -webkit-tap-highlight-color: transparent; }
+  :focus-visible { outline: 3px solid var(--color-navy); outline-offset: 2px; }
+  input::-webkit-inner-spin-button { appearance: none; }
+}
+
+@layer components {
+  .control { @apply min-h-12 w-full rounded-control border-2 border-line bg-white px-3 py-2 text-navy placeholder:text-hint focus:border-navy focus:shadow-[0_0_0_2px_var(--color-navy)] focus:outline-none; }
+  .wrap { @apply mx-auto w-full max-w-5xl px-4; }
+  .stack > * + * { margin-top: 0.9rem; }
+  .icon { width: 1.45em; height: 1.45em; flex: none; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+  /* From and To, joined by a dotted road */
+  .fromto { @apply relative rounded-2xl bg-white py-1 pr-16 pl-[2.9rem]; }
+  .fromto::before { content: ""; position: absolute; left: 1.3rem; top: 2.15rem; bottom: 2.15rem; width: 0.8rem; border-radius: 99px; background: radial-gradient(circle 0.4rem at 50% 0.4rem, var(--color-navy) 97%, #0000), radial-gradient(circle 0.4rem at 50% calc(100% - 0.4rem), var(--color-red) 97%, #0000), linear-gradient(var(--color-navy) 50%, #0000 0) 50% 0 / 2px 8px repeat-y; }
+
+  /* The road the scooter stands on */
+  .road { @apply relative overflow-hidden; }
+  .road::after { content: ""; position: absolute; inset: auto 0 0; height: 1.1rem; background: linear-gradient(90deg, #fff 60%, #0000 0) 0 50% / 3.2rem 0.2rem repeat-x var(--color-navy); }
+  .road img { position: absolute; bottom: 0.75rem; }
+
+  /* A ride is a bus ticket: journey on the left, tear-off fare on the right. */
+  .ticket { --stub: 7rem; --cut: calc(100% - var(--stub)); display: grid; grid-template-columns: 1fr var(--stub); background: #fff; border-radius: var(--radius-card);
+    mask: radial-gradient(circle 0.55rem at var(--cut) 0, #0000 97%, #000), radial-gradient(circle 0.55rem at var(--cut) 100%, #0000 97%, #000); mask-composite: intersect; }
+  .stops { position: relative; padding-left: 1.5rem; }
+  .stops::before { content: ""; position: absolute; left: 0.15rem; top: 0.42rem; bottom: 0.42rem; width: 0.7rem; background: radial-gradient(circle 0.35rem at 50% 0.35rem, var(--color-navy) 97%, #0000), radial-gradient(circle 0.35rem at 50% calc(100% - 0.35rem), var(--color-red) 97%, #0000), linear-gradient(var(--color-navy), var(--color-navy)) 50% 0.3rem / 2px calc(100% - 0.7rem) no-repeat; }
+  .lane { height: 0.9rem; border-radius: 99px; background: linear-gradient(90deg, #fff 60%, #0000 0) 50% / 1.8rem 0.15rem repeat-x var(--color-navy); }
+
+  /* Map */
+  .maplibregl-map { font: 400 0.8125rem/1.3 var(--font-sans); }
+  .maplibregl-ctrl-group button { width: 2.5rem; height: 2.5rem; }
+  .pin svg { display: block; width: 100%; height: 100%; }
+  .faretag { @apply rounded-lg bg-red px-2.5 py-1.5 text-[1.0625rem]/none font-bold whitespace-nowrap text-white shadow-[0_0_0_2px_#fff] hover:bg-red-deep; }
+}
+
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

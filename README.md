@@ -44,50 +44,56 @@ The logo is a scooter seen from the front, inside a ring that is the letter C. I
 
 ## How it is built
 
+TypeScript from the database to the button, in one [Next.js](https://nextjs.org) project.
+
 | Part | What it uses |
 |---|---|
-| Pages | Plain JavaScript, no framework. Installs to the Home Screen |
-| Server | Plain Node.js HTTP API |
-| Database | PostgreSQL: [Neon](https://neon.tech) online, [PGlite](https://pglite.dev) on your computer |
-| Map | [Leaflet](https://leafletjs.com) and OpenStreetMap; Nominatim and Photon for search, OSRM for bike roads |
+| Pages | Next.js 16, React 19, Tailwind CSS 4. Installs to the Home Screen |
+| Live data | TanStack Query: chat, requests and the bike's position stay fresh by themselves |
+| API | [Hono](https://hono.dev) with Zod checking every input. The pages get its types, so a wrong field is a build error |
+| Database | PostgreSQL through Drizzle ORM: [Neon](https://neon.tech) online, [PGlite](https://pglite.dev) on your computer |
+| Map | [MapLibre](https://maplibre.org) with vector maps from OpenFreeMap; Nominatim and Photon for search, OSRM for bike roads |
 | Notifications | Web Push |
+| Checks | Vitest for the API, Playwright for whole rides in two browsers, Biome for lint |
 | Hosting | Vercel. Every push to `main` goes live |
 
-Parts worth reading:
-- **Rides on your way** ([`public/geo-math.js`](public/geo-math.js), `GET /api/rides`): measures how far your start and end are from each ride's road, and checks they come in the right order.
-- **The last seat** ([`server/app.js`](server/app.js)): two requests accepted at the same moment can't both get it, because the ride is locked while seats are counted.
-- **Map answers are kept** ([`server/geo.js`](server/geo.js)): each place and road is asked for once, then read from the database. If a map service is down, the next one is tried.
-- **Safety**: hashed passwords (scrypt), signed cookies, a strict content security policy, login limits, and phone numbers hidden until a seat is confirmed.
+```
+src/app         pages and the API's front door
+src/components  map, ticket, place picker, buttons and fields
+src/server      API routes, database, maps, notifications
+src/lib         distances, times and input rules, shared by both sides
+drizzle         database changes, applied before each build
+```
 
-`npm test` runs 14 tests over the whole API.
+Parts worth reading:
+- **Rides on your way** ([`src/lib/geo.ts`](src/lib/geo.ts), [`src/server/routes/rides.ts`](src/server/routes/rides.ts)): measures how far your start and end are from each ride's road, and checks they come in the right order.
+- **The last seat** ([`src/server/routes/bookings.ts`](src/server/routes/bookings.ts)): two requests accepted at the same moment can't both get it, because the ride is locked while seats are counted.
+- **The moving bike** ([`src/components/map.tsx`](src/components/map.tsx)): glides between positions and faces the way it is going.
+- **Map answers are kept** ([`src/server/geo.ts`](src/server/geo.ts)): each place and road is asked for once, then read from the database. If a map service is down, the next one is tried.
+- **Safety**: hashed passwords (scrypt), signed cookies, a content security policy with a new code on every page load, login limits, and phone numbers hidden until a seat is confirmed.
 
 ## Run it
 
 ```bash
-npm install            # needs Node 22 or newer
-npm run seed           # optional demo data (students, two drivers, rides)
-ADMIN_PASSWORD=choose-one npm start
+npm install          # needs Node 22.18 or newer
+npm run seed         # optional: demo students, two drivers and a few rides
+ADMIN_PASSWORD=choose-one DEMO=1 npm run dev
 # open http://localhost:3000
 ```
 
-There is no database to install: on your own computer the app runs [PGlite](https://pglite.dev), a full Postgres inside Node. Online it uses the Postgres behind `DATABASE_URL`.
+There is no database to install: on your own computer the app runs PGlite, a full Postgres inside Node, and keeps it in `./data`.
 
-Demo logins after `npm run seed` (password `password123`): `demo.rider@bscse.uiu.ac.bd` (rider), `demo.driver@bscse.uiu.ac.bd` (driver). Admin: `admin@uiu.ac.bd` with the `ADMIN_PASSWORD` you set (a random one is printed on first start if you don't).
+After `npm run seed` you can log in as `demo.rider@bscse.uiu.ac.bd` or `demo.driver@bscse.uiu.ac.bd` with the password `password123`. The admin is `admin@uiu.ac.bd` with the password you chose.
 
-| Variable | Purpose | Default |
-|---|---|---|
-| `PORT` | HTTP port | `3000` |
-| `DATABASE_URL` | online Postgres database | none: PGlite in `DATA_DIR` |
-| `DATA_DIR` | local database and session secret | `./data` |
-| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | first admin account | `admin@uiu.ac.bd` / random |
-| `ALLOWED_EMAIL_DOMAIN` | who may register | `uiu.ac.bd` |
-| `SESSION_SECRET` | cookie signing key | generated into `DATA_DIR` |
-| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | turn on notifications (make a pair with `npx web-push generate-vapid-keys`) | off |
-| `DEMO` | `1` lets visitors look around as a made-up rider or driver | off |
+```bash
+npm test             # the API, 13 tests
+npm run test:e2e     # a whole ride in two browsers, on phone and computer sizes (after npm run build)
+npm run lint && npm run typecheck
+```
 
 ## Put it online
 
-The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index.js` for every `/api` request. Connect a Postgres database (Neon has a free plan in Vercel's Storage tab), then set `SESSION_SECRET` and `ADMIN_PASSWORD`. The tables are created on the first visit. Until a database is connected, the site runs as a preview: visitors can try it with made-up students, sign-up stays closed, and the data is cleared whenever the server restarts.
+Import the repo in Vercel, connect a Postgres database (Neon has a free plan in the Storage tab), and set `SESSION_SECRET` and `ADMIN_PASSWORD`. The build creates the tables. [`.env.example`](.env.example) lists every setting, including the keys for notifications.
 
 ## What is not finished
 
