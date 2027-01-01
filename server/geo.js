@@ -35,11 +35,13 @@ export function makeGeo(db, ask = fetch) {
       async () => fromPhoton(await json(`https://photon.komoot.io/reverse?lang=en&lat=${lat}&lon=${lng}`))[0])),
     /** Distance, rough time for a bike in Dhaka traffic (22 km/h), and the road. Without the road service, a straight line. */
     async road(from, to) {
-      const key = `road ${[from, to].map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(' ')}`;
+      const key = `bike road ${[from, to].map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(' ')}`;
       const shape = (m, path) => { const km = Math.round(m / 100) / 10; return { km, mins: Math.max(1, Math.round((km / 22) * 60)), path }; };
       try {
         return await cached(key, async () => {
-          const d = await json(`https://router.project-osrm.org/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=polyline`);
+          // Bike roads first: they keep off the elevated expressway, where two-wheelers aren't allowed. Car roads if that service is down.
+          const trip = `/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=polyline`;
+          const d = await firstThatWorks(() => json(`https://routing.openstreetmap.de/routed-bike${trip}`), () => json(`https://router.project-osrm.org${trip}`));
           if (!d.routes?.[0]) throw new Error('no road found');
           return shape(d.routes[0].distance, d.routes[0].geometry);
         });

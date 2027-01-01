@@ -1,6 +1,6 @@
 // CampusCruise front end: vanilla ES modules, hash routing, no inline scripts or styles (strict CSP).
-import { PLACES } from '/places.js?v=6';
-import { metres, decode, nearRoad, along } from '/geo-math.js?v=6';
+import { PLACES } from '/places.js?v=7';
+import { metres, decode, nearRoad, along } from '/geo-math.js?v=7';
 
 const $ = (sel) => document.querySelector(sel);
 const app = $('#app');
@@ -132,7 +132,7 @@ function confirmSheet(title, text, yes, fn, ok) {
 /** A box that turns into a map. ready() gets the drawing helpers from map.js. */
 function mapBox(ready, { cls = '', still = true, label = 'Map' } = {}) {
   const el = h('div', { class: `map ${cls}`, role: 'region', 'aria-label': label });
-  import('/map.js?v=6').then(({ fillMap }) => maps.push(fillMap(el, ready, { still }))).catch(() => el.replaceChildren(h('p', { class: 'soft' }, 'The map didn’t load. Check your internet.')));
+  import('/map.js?v=7').then(({ fillMap }) => maps.push(fillMap(el, ready, { still }))).catch(() => el.replaceChildren(h('p', { class: 'soft' }, 'The map didn’t load. Check your internet.')));
   return el;
 }
 const spot = (r, k) => (r[`${k}_lat`] == null ? null : { lat: r[`${k}_lat`], lng: r[`${k}_lng`] });
@@ -187,7 +187,7 @@ function pickPlace(title, start, road) {
         h('p', { class: 'soft' }, 'Move the map until the pin is on your spot.'),
         h('div', { class: 'grid2' }, h('button', { class: 'plain', type: 'button', onclick: list }, 'Back to list'),
           h('button', { type: 'button', onclick: act(async () => { if (!m) return; const c = m.raw.getCenter(); choose(await nameSpot({ lat: c.lat, lng: c.lng })); }) }, 'Use this spot')));
-      import('/map.js?v=6').then(({ fillMap }) => { off = fillMap(el, (t) => {
+      import('/map.js?v=7').then(({ fillMap }) => { off = fillMap(el, (t) => {
         m = t;
         if (road) { t.road(road.path, spot(road, 'o'), spot(road, 'd')); t.fit(); }
         if (start) t.raw.setView([start.lat, start.lng], 16, { animate: false });
@@ -346,7 +346,7 @@ async function findPage() {
   if (!approved()) return waiting();
   const from = placeField('From', search.from, 'Where are you?', (p) => { search.from = p; run(); });
   const to = placeField('To', search.to, 'Where are you going?', (p) => { search.to = p; run(); });
-  let m, rides = [], drawn = 0;
+  let m, rides = [], drawn = 0, fits = [];
   const trip = h('p', { class: 'tripfacts', role: 'status' });
   const map = mapBox((t) => { m = t; drawMap(); }, { label: 'Map of rides' });
   async function drawMap() {
@@ -378,10 +378,12 @@ async function findPage() {
     try {
       ({ rides } = await api('GET', '/rides?' + new URLSearchParams({ from: search.from?.name || '', to: search.to?.name || '', date: search.date, max_fare: search.max_fare, ...points() })));
       drawMap();
-      const filtered = Object.values(search).some(Boolean);
+      const filtered = Object.values(search).some(Boolean), more = filtered ? rides : rides.filter((r) => !fits.includes(r.id));
+      rec.hidden = filtered;
       title.textContent = filtered ? `${plural(rides.length, 'ride')} found` : 'Rides leaving soon';
+      title.hidden = rides.length && !more.length;
       list.className = rides.length ? 'tickets' : '';
-      list.replaceChildren(...(rides.length ? rides.map((r) => ticket(r)) : [filtered
+      list.replaceChildren(...(rides.length ? more.map((r) => ticket(r)) : [filtered
         ? empty('No ride passes there yet. Try another day or a nearby place.', h('button', { class: 'plain', onclick: () => { Object.assign(search, { from: null, to: null, date: '', max_fare: '' }); reload(); } }, 'Show all rides'))
         : empty('No rides posted right now. Got a bike?', h('a', { class: 'btn', href: '#/drive' }, 'Offer a ride'))]));
     } catch (err) { toast(err.message, true); }
@@ -396,6 +398,8 @@ async function findPage() {
   }
   drawDays();
   api('GET', '/rides/recommended').then(({ rides, hint }) => {
+    fits = rides.map((r) => r.id);
+    if (rides.length) run();
     if (rides.length) rec.replaceChildren(h('h2', { class: 'sub' }, 'Fits your classes'), h('div', { class: 'tickets' }, rides.map((r) => ticket(r))));
     else if (hint) rec.replaceChildren(h('p', { class: 'sub' }, 'Add your class times and we’ll pick out rides that fit. ', h('a', { href: '#/profile' }, 'Add class times')));
   }).catch(() => {});

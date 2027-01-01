@@ -101,7 +101,7 @@ The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index
 | Booking request, driver approval, seat management | ✅ seats can't be oversold |
 | In-app chat and fare negotiation | ✅ offers the other side accepts (polling every 4 s) |
 | Payments (bKash, Nagad, cash) | 🟡 **demo mode**: records a fake transaction, cash is confirmed by the driver. Real gateways need merchant credentials |
-| Map, places and roads | ✅ OpenStreetMap tiles (Leaflet), Nominatim/Photon search, OSRM roads. These are free shared services: fine for a campus, a paid map service is needed for heavy traffic |
+| Map, places and roads | ✅ OpenStreetMap tiles (Leaflet), Nominatim/Photon search, OSRM bike roads (routing.openstreetmap.de). These are free shared services: fine for a campus, a paid map service is needed for heavy traffic |
 | Live GPS tracking | ✅ the driver's phone shares its location while CampusCruise is open on screen; a web app can't do it in the background |
 | Notifications | ✅ Web Push, when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set |
 | Emergency SOS | 🟡 alert with location appears in the admin dashboard; no SMS or push yet |
