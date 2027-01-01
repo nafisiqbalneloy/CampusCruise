@@ -1,21 +1,13 @@
 'use client';
 // The map: OpenStreetMap data from OpenFreeMap, drawn by MapLibre in CampusCruise's own colours.
 import type { LngLatBoundsLike, Map as MapLibre, Marker, StyleSpecification } from 'maplibre-gl';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import dynamic from 'next/dynamic';
+import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react';
 import { decode, type Point } from '@/lib/geo';
+import { BIKE, CENTER, type Line, type MapProps, type Pin, PINS, type Tag } from './map-parts';
 
-export type Line = { path: string | null; from: Point; to: Point; faint?: boolean };
-export type Pin = Point & { kind: 'start' | 'end' | 'pickup'; title: string };
-export type Tag = Point & { text: string; open: () => void };
+export type { Line, Pin, Tag } from './map-parts';
 type Library = typeof import('maplibre-gl');
-
-const CENTER: [number, number] = [90.43, 23.785];
-const drop = (color: string, inside: string) => `<svg viewBox="0 0 32 42"><path d="M16 1a15 15 0 0 0-15 15c0 10 15 25 15 25s15-15 15-25A15 15 0 0 0 16 1Z" fill="${color}" stroke="#fff" stroke-width="2"/>${inside}</svg>`;
-const PINS = {
-  start: { size: [22, 22], anchor: 'center', html: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="#15284b" stroke="#fff" stroke-width="4"/></svg>' },
-  end: { size: [30, 40], anchor: 'bottom', html: drop('#c92d20', '<circle cx="16" cy="16" r="5.500" fill="#fff"/>') },
-  pickup: { size: [30, 40], anchor: 'bottom', html: drop('#f26a1b', '<circle cx="16" cy="12" r="4" fill="#fff"/><path d="M8.500 24c.5-5 3-7 7.500-7s7 2 7.500 7Z" fill="#fff"/>') },
-} as const;
 
 // Plain OpenStreetMap pictures, for when the vector map service is down.
 const BACKUP: StyleSpecification = {
@@ -28,13 +20,13 @@ const BACKUP: StyleSpecification = {
 function dress(map: MapLibre) {
   for (const layer of map.getStyle().layers) {
     const { id, type } = layer, paint = (key: string, value: unknown) => map.setPaintProperty(id, key as never, value as never);
-    if (type === 'background') paint('background-color', '#eef4f5');
+    if (type === 'background') paint('background-color', '#e2ebee');
     if (type === 'fill' && id === 'water') paint('fill-color', '#a9d3e1');
     if (type === 'fill' && /park|wood/.test(id)) paint('fill-color', '#d3e6d6');
-    if (type === 'fill' && id === 'landuse_residential') paint('fill-color', '#e6eef1');
-    if (type === 'fill' && id === 'building') { paint('fill-color', '#dde7ec'); paint('fill-outline-color', '#cfdce3'); }
+    if (type === 'fill' && id === 'landuse_residential') paint('fill-color', '#dae5e9');
+    if (type === 'fill' && id === 'building') { paint('fill-color', '#d0dde3'); paint('fill-outline-color', '#c0d0d8'); }
     if (type === 'line' && /waterway/.test(id)) paint('line-color', '#a9d3e1');
-    if (type === 'line' && /casing/.test(id)) paint('line-color', '#bccdd6');
+    if (type === 'line' && /casing/.test(id)) paint('line-color', '#a3b9c5');
     if (type === 'line' && /motorway.*inner/.test(id)) paint('line-color', '#ffd997');
     if (type === 'line' && /major_subtle|highway_minor|path/.test(id)) paint('line-color', '#ffffff');
     if (type === 'symbol') {
@@ -45,14 +37,21 @@ function dress(map: MapLibre) {
   }
 }
 
-type Props = {
-  lines?: Line[]; pins?: Pin[]; tags?: Tag[]; bike?: Point | null; bikeTitle?: string;
-  label: string; className?: string;
-  /** Picking a spot: where to start, and where to report the middle of the map. */
-  pick?: { at?: Point | null; moved: (p: Point) => void };
+// Older phones without WebGL 2 get a simpler map made of pictures.
+const PlainMap = dynamic(() => import('./plain-map'), { ssr: false });
+let able: boolean | undefined;
+const canDraw = () => {
+  able ??= Boolean(document.createElement('canvas').getContext('webgl2'));
+  return able;
 };
+const never = () => () => {};
+export function MapView(props: MapProps) {
+  const smooth = useSyncExternalStore(never, canDraw, () => null);
+  if (smooth === null) return <div className={`rounded-card bg-[#dbe7ea] ${props.className ?? 'h-68'}`} />;
+  return smooth ? <SmoothMap {...props} /> : <PlainMap {...props} />;
+}
 
-export function MapView({ lines = [], pins = [], tags = [], bike, bikeTitle = 'The bike', label, className = 'h-68', pick }: Props) {
+function SmoothMap({ lines = [], pins = [], tags = [], bike, bikeTitle = 'The bike', label, className = 'h-68', pick }: MapProps) {
   const box = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState<{ map: MapLibre; lib: Library } | null>(null);
   const [broken, setBroken] = useState(false);
@@ -137,7 +136,7 @@ export function MapView({ lines = [], pins = [], tags = [], bike, bikeTitle = 'T
     if (!ready || lat === undefined || lng === undefined) return;
     const { map, lib } = ready, now = rider.current;
     if (!now) {
-      const el = Object.assign(document.createElement('div'), { title: bikeTitle, className: 'z-10 grid size-14 place-items-center rounded-full bg-white shadow-[0_0_0_3px_var(--color-navy)]', innerHTML: '<img src="/scooter.svg" alt="" class="h-9 w-10 object-contain transition-transform" />' });
+      const el = Object.assign(document.createElement('div'), { title: bikeTitle, className: `z-10 ${BIKE.look}`, innerHTML: BIKE.html });
       rider.current = { marker: new lib.Marker({ element: el }).setLngLat([lng, lat]).addTo(map), at: { lat, lng }, frame: 0 };
     } else {
       cancelAnimationFrame(now.frame);
