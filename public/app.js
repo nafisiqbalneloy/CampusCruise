@@ -133,7 +133,7 @@ const back = (href, text) => h('a', { class: 'back', href }, icon('back'), text)
 const empty = (text, ...action) => h('div', { class: 'empty' }, pic('/scooter.svg'), h('p', {}, text), ...action);
 const page = (...kids) => h('div', { class: 'wrap page' }, ...kids);
 
-// Orange ticket = to campus, peach ticket = from campus.
+// Red ticket = to campus, navy ticket = from campus.
 const direction = (r) => (/uiu|united international/i.test(r.destination) ? '' : /uiu|united international/i.test(r.origin) ? ' out' : ' other');
 function ticket(r, { link = true, fare = r.fare, unit = 'a seat', foot } = {}) {
   const d = parse(r.depart_at);
