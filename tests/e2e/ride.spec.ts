@@ -109,8 +109,9 @@ test('a ride from search to rating', async ({ browser, contextOptions }) => {
   await driver.goto('/profile'); await said(driver, 'Your bike'); await shot(driver, 'driver-profile');
   // Drivers need a lift sometimes too.
   await driver.getByRole('button', { name: 'Rider', exact: true }).click();
-  await said(driver, 'Where to');
-  await driver.reload(); await said(driver, 'Where to'); await shot(driver, 'driver-riding');
+  const map = driver.locator('.faretag').first(); // leaving while the map is still loading makes it complain
+  await said(driver, 'Where to'); await expect(map).toBeVisible();
+  await driver.reload(); await said(driver, 'Where to'); await expect(map).toBeVisible(); await shot(driver, 'driver-riding');
   await driver.getByRole('button', { name: 'Driver', exact: true }).click();
   await expect(driver).toHaveURL('/drive');
   await rider.goto('/trips'); await shot(rider, 'trips');
