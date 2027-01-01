@@ -86,7 +86,7 @@ There is no database to install: on your own computer the app runs PGlite, a ful
 After `npm run seed` you can log in as `demo.rider@bscse.uiu.ac.bd` or `demo.driver@bscse.uiu.ac.bd` with the password `password123`. The admin is `admin@uiu.ac.bd` with the password you chose.
 
 ```bash
-npm test             # the API, 13 tests
+npm test             # the API, 14 tests
 npm run test:e2e     # a whole ride in two browsers, on phone and computer sizes (after npm run build)
 npm run lint && npm run typecheck
 ```

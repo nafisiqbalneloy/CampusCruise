@@ -309,3 +309,12 @@ test('maps: roads, search on the way, pickups, demo kept apart, notifications', 
   assert.equal((await look.get(`/api/rides/${id}`)).status, 404);
   assert.equal((await look.get(one)).status, 403);
 });
+
+test('roads keep to the main way, but never use the elevated expressway', async () => {
+  let name = 'Airport Road';
+  const ask: Ask = async (url) => ({ ok: true, status: 200, json: async () => ({ routes: [{ distance: url.includes('bike') ? 7000 : 9000, geometry: road, legs: [{ steps: [{ name }] }] }] }) });
+  const geo = makeGeo(await openLocal(), ask), uiu = { lat: 23.7975, lng: 90.4497 };
+  assert.equal((await geo.road({ lat: 23.87, lng: 90.4 }, uiu)).km, 9);
+  name = 'ঢাকা এলিভেটেড এক্সপ্রেসওয়ে';
+  assert.equal((await geo.road({ lat: 23.85, lng: 90.4 }, uiu)).km, 7);
+});

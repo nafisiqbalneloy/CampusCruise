@@ -10,6 +10,6 @@ export default defineConfig({
   webServer: {
     command: 'rm -rf .next/e2e-data && node scripts/seed.ts && npx next start -p 3123',
     url: `http://localhost:${PORT}/login`,
-    env: { DATA_DIR: '.next/e2e-data', DEMO: '1', ADMIN_PASSWORD: 'adminpass1', PORT: String(PORT) },
+    env: { DATA_DIR: '.next/e2e-data', DEMO: '1', MAPS: 'off', ADMIN_PASSWORD: 'adminpass1', PORT: String(PORT) },
   },
 });

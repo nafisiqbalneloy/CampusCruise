@@ -34,7 +34,7 @@ async function start(): Promise<Services> {
   const db = env.DATABASE_URL ? await openOnline(env.DATABASE_URL) : await openLocal(join(dir, 'pg'));
   await ensureAdmin(db, env.ADMIN_EMAIL ?? 'admin@uiu.ac.bd', env.ADMIN_PASSWORD);
   return {
-    db, geo: makeGeo(db), push: makePush(db, { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY }),
+    db, geo: makeGeo(db, env.MAPS === 'off' ? async () => { throw new Error('switched off'); } : undefined), push: makePush(db, { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY }),
     secret: env.SESSION_SECRET ?? localSecret(dir), allowedDomain: env.ALLOWED_EMAIL_DOMAIN ?? 'uiu.ac.bd',
     secureCookie: online, behindProxy: online, demo: env.DEMO === '1',
   };

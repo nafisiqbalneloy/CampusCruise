@@ -14,7 +14,8 @@ const DHAKA = { w: 90.25, n: 23.95, e: 90.6, s: 23.6 };
 
 type Nominatim = { name?: string; display_name: string; lat: string; lon: string };
 type Photon = { features: { properties: Record<string, string | undefined>; geometry: { coordinates: [number, number] } }[] };
-type Osrm = { routes?: { distance: number; geometry: string }[] };
+type Osrm = { routes?: { distance: number; geometry: string; legs?: { steps: { name: string }[] }[] }[] };
+const EXPRESSWAY = /এলিভেটেড|elevated|expressway/i; // two-wheelers aren't allowed up there
 
 export type Geo = ReturnType<typeof makeGeo>;
 
@@ -59,12 +60,18 @@ export function makeGeo(db: Db, ask: Ask = fetch) {
     async road(from: Point, to: Point): Promise<Road> {
       const shape = (m: number, path: string | null): Road => { const km = Math.round(m / 100) / 10; return { km, mins: Math.max(1, Math.round((km / 22) * 60)), path }; };
       try {
-        return await cached(`bike road ${[from, to].map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(' ')}`, async () => {
-          // Bike roads first: they keep off the elevated expressway, where two-wheelers aren't allowed. Car roads if that service is down.
-          const trip = `/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=polyline`;
-          const d = await firstThatWorks(() => json<Osrm>(`https://routing.openstreetmap.de/routed-bike${trip}`), () => json<Osrm>(`https://router.project-osrm.org${trip}`));
-          if (!d.routes?.[0]) throw new Error('no road found');
-          return shape(d.routes[0].distance, d.routes[0].geometry);
+        return await cached(`ride road ${[from, to].map((p) => `${p.lat.toFixed(4)},${p.lng.toFixed(4)}`).join(' ')}`, async () => {
+          // Motorbikes take the main roads, like cars, but not the elevated expressway. When the car's way uses it, the bicycle's way keeps off it.
+          const route = async (host: string, more = '') => {
+            const d = await json<Osrm>(`https://${host}/route/v1/driving/${from.lng},${from.lat};${to.lng},${to.lat}?overview=full&geometries=polyline${more}`);
+            if (!d.routes?.[0]) throw new Error('no road found');
+            return d.routes[0];
+          };
+          const bicycle = () => route('routing.openstreetmap.de/routed-bike'), car = () => route('router.project-osrm.org', '&steps=true');
+          const main = await firstThatWorks(car, () => route('routing.openstreetmap.de/routed-car', '&steps=true'), bicycle);
+          const banned = main.legs?.some((leg) => leg.steps.some((step) => EXPRESSWAY.test(step.name)));
+          const best = banned ? await bicycle().catch(() => main) : main;
+          return shape(best.distance, best.geometry);
         });
       } catch (e) {
         console.error('Road service:', (e as Error).message);
