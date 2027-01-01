@@ -27,10 +27,12 @@ export async function openLocal(dir?: string): Promise<Db> {
 
 export async function migrateOnline(url: string) {
   const [{ Client }, { drizzle }, { migrate }] = await Promise.all([import('pg'), import('drizzle-orm/node-postgres'), import('drizzle-orm/node-postgres/migrator')]);
-  const client = new Client({ connectionString: url });
+  // Straight to the database, not through Neon's shared pool: a pooled connection outlives this build and would keep the lock.
+  const client = new Client({ connectionString: url.replace('-pooler.', '.') });
   await client.connect();
   try {
-    await client.query('SELECT pg_advisory_lock(4165)'); // two builds at once take turns
+    await client.query("SET lock_timeout = '90s'"); // fail with a message instead of waiting for ever
+    await client.query('SELECT pg_advisory_lock(4166)'); // two builds at once take turns
     await migrate(drizzle(client), { migrationsFolder });
   } finally {
     await client.end();
