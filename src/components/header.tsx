@@ -9,9 +9,9 @@ import { useMe } from './providers';
 const TABS = [['/', 'find', 'Find'], ['/trips', 'trips', 'My trips'], ['/drive', 'drive', 'Drive'], ['/profile', 'profile', 'Profile']] as const;
 
 export const TopBar = ({ home, children }: { home: string; children: ReactNode }) => (
-  <header className="sticky top-0 z-30 bg-sky"><div className="wrap flex h-16 items-center gap-6">
+  <div className="h-[calc(4rem+env(safe-area-inset-top))]"><header className="bar top-0 bg-sky pt-[env(safe-area-inset-top)]"><div className="wrap flex h-16 items-center gap-6">
     <Link href={home} aria-label="CampusCruise home"><img src="/lockup.svg" alt="CampusCruise" className="h-[3.1rem] w-auto" /></Link>{children}
-  </div></header>
+  </div></header></div>
 );
 
 /** The same header on every page: logo, menu and you. On phones the menu is at the bottom. */
@@ -24,7 +24,7 @@ export function Header() {
       </nav>
       <Link href="/profile" aria-label={`Your profile, ${user.name}`} className="ml-auto grid size-11 place-items-center rounded-full bg-white font-bold">{initials(user.name)}</Link>
     </TopBar>
-    <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white px-2 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] desk:hidden">
+    <nav aria-label="Main" className="bar bottom-0 flex border-t typing:hidden border-line bg-white px-2 pt-1.5 pb-[calc(0.4rem+env(safe-area-inset-bottom))] desk:hidden">
       {TABS.map(([href, icon, text]) => (
         <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className="group grid flex-1 justify-items-center gap-0.5 py-1.5 text-sm font-medium text-soft aria-[current]:font-bold aria-[current]:text-navy">
           <span className="rounded-full px-3.5 py-0.5 group-aria-[current]:bg-sky"><Icon name={icon} /></span>{text}

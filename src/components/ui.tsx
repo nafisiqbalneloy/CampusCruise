@@ -79,7 +79,7 @@ export function Stepper({ label, value, set, min = 0, max = 5000, step = 1 }: { 
       <label htmlFor={id}>{label}</label>
       <div className="grid grid-cols-[3rem_1fr_3rem] items-center rounded-control border-2 border-line bg-white focus-within:border-navy">
         <button type="button" className={side} aria-label={`Less: ${label}`} onClick={() => to(value - step)}>−</button>
-        <input id={id} type="number" inputMode="numeric" min={min} max={max} value={Number.isNaN(value) ? '' : value} onChange={(e) => set(e.target.valueAsNumber)} className="w-full [appearance:textfield] bg-transparent text-center text-xl font-semibold outline-none" />
+        <input id={id} type="number" inputMode="numeric" min={min} max={max} value={Number.isNaN(value) ? '' : value} onChange={(e) => set(e.target.valueAsNumber)} className="min-h-11 w-full [appearance:textfield] bg-transparent text-center text-xl font-semibold outline-none" />
         <button type="button" className={side} aria-label={`More: ${label}`} onClick={() => to((value || 0) + step)}>+</button>
       </div>
     </div>
@@ -94,7 +94,7 @@ export function Sheet({ title, close, children, tall }: { title: string; close: 
   return (
     // biome-ignore lint/a11y/useKeyWithClickEvents: Escape already closes a dialog
     <dialog ref={ref} aria-label={title} onClose={(e) => { if (e.target === ref.current) close(); }} onClick={(e) => { if (e.target === ref.current) close(); }}
-      className={`mx-auto mt-auto mb-0 w-full max-w-120 rounded-t-[1.2rem] bg-white text-navy backdrop:bg-navy/60 desk:my-auto desk:rounded-[1.2rem] ${tall ? 'h-[92dvh] max-w-136 open:flex open:flex-col desk:h-[min(44rem,90dvh)]' : 'max-h-[92dvh]'}`}>
+      className={`mx-auto mt-auto mb-0 w-full max-w-120 overscroll-contain rounded-t-[1.2rem] bg-white text-navy backdrop:bg-navy/60 desk:my-auto desk:rounded-[1.2rem] ${tall ? 'h-[92dvh] max-w-136 open:flex open:flex-col desk:h-[min(44rem,90dvh)]' : 'max-h-[92dvh]'}`}>
       <div className={`flex items-center justify-between gap-3 px-5 pt-5 ${tall ? 'pb-2' : ''}`}><h2>{title}</h2><Button look="quiet" aria-label="Close" icon="close" onClick={close} /></div>
       <div className={tall ? 'flex min-h-0 flex-1 flex-col gap-3 px-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))]' : 'stack px-5 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]'}>{children}</div>
     </dialog>

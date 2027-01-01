@@ -11,7 +11,7 @@ const enter = async () => { window.location.assign('/'); await new Promise(() =>
 export function Door({ joining, demo }: { joining?: boolean; demo?: boolean }) {
   const look = (as: 'rider' | 'driver') => async () => { await send(api.demo.$post({ json: { as } })); await enter(); };
   return <>
-    <TopBar home="/login"><Link href={joining ? '/login' : '/register'} className="ml-auto underline underline-offset-4">{joining ? 'Log in' : 'Sign up'}</Link></TopBar>
+    <TopBar home="/login"><Link href={joining ? '/login' : '/register'} className="ml-auto inline-flex min-h-11 items-center underline underline-offset-4">{joining ? 'Log in' : 'Sign up'}</Link></TopBar>
     <main className="-mb-20 grid min-h-[calc(100dvh-4rem)] grid-rows-[auto_auto_1fr] bg-sky desk:mb-0 desk:grid-cols-[1.2fr_1fr] desk:grid-rows-[1fr_auto_1fr]">
       <p className="mx-auto max-w-104 px-5 pt-6 pb-1 text-[1.7rem]/[1.12] font-bold tracking-[-0.01em] text-balance desk:mx-0 desk:max-w-none desk:self-end desk:pr-8 desk:pl-[max(2rem,calc(50vw-31rem))] desk:text-[3.1rem]/[1.12]">Share a bike to campus with verified UIU students.</p>
       <div className="road h-[6.4rem] desk:h-60"><img src="/scooter.svg" alt="" className="left-5 h-22 desk:left-[max(2rem,calc(50vw-31rem))] desk:h-56" /></div>

@@ -22,7 +22,16 @@
   --radius-control: 0.7rem;
 }
 
+/* While the phone's keyboard is open. */
+@custom-variant typing (html[data-typing] &);
+
 @layer base {
+  /* No bounce past the ends and no zoom on a double tap: both used to drag the header out of place. */
+  html { overscroll-behavior-y: none; touch-action: manipulation; text-size-adjust: 100%; }
+  @media (pointer: coarse) { html:has(dialog[open]) { overflow: hidden; } }
+  /* iPhones draw these wider than their box. */
+  input:is([type="date"], [type="time"], [type="datetime-local"]) { min-width: 0; appearance: none; text-align: left; }
+  input::-webkit-date-and-time-value { text-align: left; }
   body { @apply min-h-dvh bg-mist pb-[calc(5rem+env(safe-area-inset-bottom))] font-sans text-[1.0625rem]/[1.45] text-navy desk:pb-0; }
   h1 { @apply text-[clamp(2.1rem,7vw,3.1rem)]/[1.02] font-bold tracking-[-0.015em] text-balance; }
   h2 { @apply text-[1.45rem]/[1.15] font-bold; }
@@ -36,6 +45,9 @@
 }
 
 @layer components {
+  /* The header and the phone menu. Fixed to what you can see, which moves when the keyboard opens (see Providers). */
+  .bar { position: fixed; inset-inline: 0; z-index: 30; }
+  header.bar { transform: translateY(var(--seen-top, 0px)); }
   .control { @apply min-h-12 w-full rounded-control border-2 border-line bg-white px-3 py-2 text-navy placeholder:text-hint focus:border-navy focus:shadow-[0_0_0_2px_var(--color-navy)] focus:outline-none; }
   .wrap { @apply mx-auto w-full max-w-5xl px-4; }
   .stack > * + * { margin-top: 0.9rem; }

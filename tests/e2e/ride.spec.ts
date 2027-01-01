@@ -7,8 +7,9 @@ const errors: string[] = [];
 async function open(browser: Browser, options: object) {
   const page = await (await browser.newContext(options)).newPage();
   await page.route(/tiles\.openfreemap\.org/, (r) => r.fulfill({ json: STYLE })); // the tests don't lean on the free map service
+  await page.route(/tile\.openstreetmap\.org/, (r) => r.abort());
   page.on('pageerror', (e) => errors.push(e.message));
-  page.on('console', (m) => { if (m.type() === 'error' && !/401|404/.test(m.text())) errors.push(m.text()); });
+  page.on('console', (m) => { if (m.type() === 'error' && !/401|404|openstreetmap|ERR_FAILED|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   return page;
 }
 async function logIn(page: Page, email: string, password: string) {

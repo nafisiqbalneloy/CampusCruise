@@ -27,6 +27,19 @@ export function Providers({ children }: { children: ReactNode }) {
     navigator.serviceWorker.addEventListener('message', open);
     return () => navigator.serviceWorker.removeEventListener('message', open);
   }, []);
+  // On phones the keyboard pushes the page up, header and all. This keeps the header at the top of what is still visible.
+  useEffect(() => {
+    const seen = window.visualViewport, root = document.documentElement;
+    if (!seen || !matchMedia('(pointer: coarse)').matches) return;
+    const follow = () => {
+      const zoomed = seen.scale > 1.01;
+      root.style.setProperty('--seen-top', `${zoomed ? 0 : Math.max(0, seen.offsetTop)}px`);
+      root.toggleAttribute('data-typing', !zoomed && window.innerHeight - seen.height > 150);
+    };
+    follow();
+    seen.addEventListener('resize', follow); seen.addEventListener('scroll', follow);
+    return () => { seen.removeEventListener('resize', follow); seen.removeEventListener('scroll', follow); };
+  }, []);
   return (
     <QueryClientProvider client={client}>
       {children}
