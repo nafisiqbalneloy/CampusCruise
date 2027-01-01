@@ -5,6 +5,7 @@ import { LogOut } from '@/components/pieces';
 import { LoggedIn } from '@/components/providers';
 import { currentMe } from '@/server/session';
 
+export const metadata = { title: 'Admin' };
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   const me = await currentMe();
   if (me?.user.role !== 'admin') redirect(me ? '/' : '/login');
