@@ -1,66 +1,67 @@
 <p align="center">
-  <img src="docs/logo.svg" width="300" alt="CampusCruise logo: an orange scooter whose two wheels are the letter C">
+  <img src="docs/logo.svg" width="320" alt="CampusCruise: an orange scooter whose two wheels are the letter C">
 </p>
 
-# CampusCruise
+<h3 align="center">Share a bike to campus with verified UIU students.</h3>
 
-**A verified, students-only ride-sharing platform for United International University (UIU).**
-Students with bikes offer rides, fellow students book them, and everyone stays inside a trusted campus community.
+<p align="center">
+  <a href="https://campuscruise-ten.vercel.app"><b>Open the app</b></a>. No account needed: press "Try as rider" or "Try as driver".
+</p>
 
-**Live: [campuscruise-ten.vercel.app](https://campuscruise-ten.vercel.app)**. Press "Try as rider" or "Try as driver" to look around.
+![Finding a ride: bus-ticket ride cards next to a map of Dhaka with each ride's road and fare](docs/screenshots/desktop.jpg)
 
-> Started as the **System Analysis & Design Lab (CSE 3411)** project at UIU (full SRS, system models, Figma prototype) and now also a working full-stack app.
+Getting to United International University costs a lot, takes long, and a ride app puts you behind a stranger. CampusCruise matches students who own a bike with students going the same way. Everyone is checked by student ID before they can ride or drive.
 
-## Why Campus-Cruise?
+<p align="center">
+  <img src="docs/screenshots/find-a-ride.jpg" width="31%" alt="Find a ride on a phone">
+  <img src="docs/screenshots/ride.jpg" width="31%" alt="One ride, with its road on the map">
+  <img src="docs/screenshots/trip.jpg" width="31%" alt="A trip: progress, pickup pin and chat">
+</p>
 
-Commuting to campus is expensive, slow and sometimes unsafe. Commercial apps such as Uber and Pathao don't offer the trust of travelling with verified classmates. Campus-Cruise connects UIU students who own bikes with students heading the same way, at fair prices.
+## What it does
 
-## Key features
+**For riders**
+- Search any place in Dhaka, use your location, or drop a pin
+- Find bikes that *pass* near you, not only ones that start where you are
+- See the distance, the time and a fair fare before you ask
+- Choose your pickup, chat, and bargain over the fare
+- Watch the bike come closer on the map, with the minutes left
 
-- **Verified access only**: UIU email registration, student ID check, driving-licence check for drivers, admin approval before activation
-- **Ride posting and search**: pickup, destination, schedule, seats and fare; filter by route and time
-- **Driver-approved bookings**: every request is accepted or rejected by the driver
-- **Smart matching**: suggests rides from route similarity and uploaded class routines
-- **In-app chat and fare negotiation**
-- **Payments**: bKash, Nagad or cash
-- **A real map**: search places, pin a pickup, see the road, distance and a fair fare
-- **Rides on your way**: finds bikes that pass near you, not just ones that start where you are
-- **Live GPS tracking** with minutes left, notifications, calls and Emergency SOS
-- **Ratings and reviews** for riders and drivers
-- **Complaints and admin dashboard**: verification, moderation, suspension and bans
+**For drivers**
+- Post a ride in under a minute; the road and a fare are worked out for you
+- Say yes or no to each rider, and get directions to their pickup
+- Location sharing starts and stops with the ride
 
-## Platforms (prototype)
+**For admins**
+- Check student IDs and driving licences
+- Answer reports and SOS alerts, and ban people who misuse the app
 
-| Surface | Users |
+Both sides get notifications, rate each other, and can call once a seat is confirmed.
+
+## The design
+
+The scooter's two wheels are the letter C, for Campus Cruise, and its seat is long enough for two. Every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Red stubs go to campus, navy stubs leave it. On a trip, the scooter rolls along the road from Requested to Arrived.
+
+## How it is built
+
+| Part | What it uses |
 |---|---|
-| Mobile app | Rider, Driver |
-| Web portal | Rider, Driver |
-| Admin web panel | Administrators |
+| Pages | Plain JavaScript, no framework. Installs to the Home Screen |
+| Server | Plain Node.js HTTP API |
+| Database | PostgreSQL: [Neon](https://neon.tech) online, [PGlite](https://pglite.dev) on your computer |
+| Map | [Leaflet](https://leafletjs.com) and OpenStreetMap; Nominatim and Photon for search, OSRM for bike roads |
+| Notifications | Web Push |
+| Hosting | Vercel. Every push to `main` goes live |
 
-## The working app
+Parts worth reading:
+- **Rides on your way** ([`public/geo-math.js`](public/geo-math.js), `GET /api/rides`): measures how far your start and end are from each ride's road, and checks they come in the right order.
+- **The last seat** ([`server/app.js`](server/app.js)): two requests accepted at the same moment can't both get it, because the ride is locked while seats are counted.
+- **Map answers are kept** ([`server/geo.js`](server/geo.js)): each place and road is asked for once, then read from the database. If a map service is down, the next one is tried.
+- **Safety**: hashed passwords (scrypt), signed cookies, a strict content security policy, login limits, and phone numbers hidden until a seat is confirmed.
 
-The prototype is now a real full-stack app: a mobile-first web app (installable as a PWA) backed by a REST API and a PostgreSQL database.
+`npm test` runs 14 tests over the whole API.
 
-<p>
-  <img src="docs/screenshots/login.png" width="200" alt="Log in">
-  <img src="docs/screenshots/find-a-ride.png" width="200" alt="Find a ride">
-  <img src="docs/screenshots/trip.png" width="200" alt="A trip on the road, with chat">
-  <img src="docs/screenshots/driver.png" width="200" alt="Driver's rides">
-</p>
-
-![Finding a ride on a computer](docs/screenshots/desktop.png)
-
-![Admin page](docs/screenshots/admin.png)
-
-### The design
-
-The logo is an old-style scooter whose two wheels are the letter C, for Campus Cruise, with a seat long enough for two. In the app every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Red stubs go to campus, navy stubs leave it. On a trip, the scooter moves along the road from Requested to Arrived.
-
-There are three kinds of users: **riders** find a seat, **drivers** post rides, and **admins** check student IDs and licences and answer reports and SOS alerts.
-
-Fonts: [Jost](https://github.com/indestructible-type/Jost) in the app and Righteous for the name in the logo, both under the SIL Open Font License.
-
-### Run it
+## Run it
 
 ```bash
 npm install            # needs Node 22 or newer
@@ -84,36 +85,23 @@ Demo logins after `npm run seed` (password `password123`): `demo.rider@bscse.uiu
 | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | turn on notifications (make a pair with `npx web-push generate-vapid-keys`) | off |
 | `DEMO` | `1` lets visitors look around as a made-up rider or driver | off |
 
-### Put it online
+## Put it online
 
 The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index.js` for every `/api` request. Connect a Postgres database (Neon has a free plan in Vercel's Storage tab), then set `SESSION_SECRET` and `ADMIN_PASSWORD`. The tables are created on the first visit. Until a database is connected, the site runs as a preview: visitors can try it with made-up students, sign-up stays closed, and the data is cleared whenever the server restarts.
 
-`npm test` runs 13 API tests (auth, permissions, seat limits, two requests for the last seat at once, negotiation, payments, ratings, matching, admin).
+## What is not finished
 
-### What is implemented vs. the SRS
-
-| SRS feature | Status |
+| | |
 |---|---|
-| UIU-email registration, login, roles, admin approval | ✅ UIU domain check + student ID + admin verification |
-| Driver and bike verification | ✅ bike/licence details reviewed by admin |
-| Ride posting, search and filters | ✅ pickup, destination, date, max fare |
-| Smart matching from class routine | ✅ saved weekly routine matched on place, weekday and time |
-| Booking request, driver approval, seat management | ✅ seats can't be oversold |
-| In-app chat and fare negotiation | ✅ offers the other side accepts (polling every 4 s) |
-| Payments (bKash, Nagad, cash) | 🟡 **demo mode**: records a fake transaction, cash is confirmed by the driver. Real gateways need merchant credentials |
-| Map, places and roads | ✅ OpenStreetMap tiles (Leaflet), Nominatim/Photon search, OSRM bike roads (routing.openstreetmap.de). These are free shared services: fine for a campus, a paid map service is needed for heavy traffic |
-| Live GPS tracking | ✅ the driver's phone shares its location while CampusCruise is open on screen; a web app can't do it in the background |
-| Notifications | ✅ Web Push, when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set |
-| Emergency SOS | 🟡 alert with location appears in the admin dashboard; no SMS or push yet |
-| Ratings and reviews | ✅ both directions, after a finished ride |
-| Complaints and admin dashboard | ✅ verification queues, reports, SOS, ban/suspend |
-| Student ID **photo** upload, email OTP, push notifications | ❌ not built yet |
+| bKash and Nagad | A demo. No real money moves; that needs a merchant account |
+| Live location | Works while the driver keeps the app open on screen. A website can't do it in the background |
+| Email check | No code is sent at sign-up. An admin checks the student ID instead |
+| SOS | Alerts the admins. It does not call the police or send an SMS |
+| Map services | Free and shared. Fine for one campus; heavy use needs a paid one |
 
-### Architecture
+## The course project
 
-`public/` is a vanilla-JS single-page app (hash routing, strict CSP, no inline scripts). `server/` is a plain Node HTTP server: `app.js` (routes and rules), `db.js` (Postgres tables and views), `auth.js` (scrypt password hashing, HMAC-signed session cookies), `demo.js` (made-up students and rides). Notable safeguards: parameterised SQL everywhere, transactions for seat allocation, HttpOnly/SameSite cookies, login and sign-up rate limits, banned users cut off immediately.
-
-## Documentation
+CampusCruise began as our **System Analysis and Design Lab (CSE 3411)** project at UIU: a survey, a requirements document, system models and a Figma prototype. The working app came after.
 
 | Document | Location |
 |---|---|
@@ -123,7 +111,8 @@ The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index
 
 The SRS covers requirements elicitation (survey of UIU students, Uber/Pathao benchmarking, MoSCoW prioritisation), 16 functional requirement groups, non-functional requirements, feasibility and SWOT analysis, system diagrams and the prototype design.
 
-## System design
+<details>
+<summary><b>System diagrams</b></summary>
 
 | Data Flow Diagram | Use Case Diagram |
 |---|---|
@@ -133,11 +122,10 @@ The SRS covers requirements elicitation (survey of UIU students, Uber/Pathao ben
 |---|---|
 | ![Class](docs/diagrams/class.png) | ![Sequence](docs/diagrams/sequence.png) |
 
-## UI prototype
+</details>
 
-Screens from the Figma prototype (section 8 of the SRS).
-
-### Mobile app (rider and driver)
+<details>
+<summary><b>Figma prototype: phone</b></summary>
 
 <p>
   <img src="docs/prototype/mobile/01-login.png" width="150" alt="Login" title="Login">
@@ -154,7 +142,10 @@ Screens from the Figma prototype (section 8 of the SRS).
   <img src="docs/prototype/mobile/12-driver-post-ride.png" width="150" alt="Driver post ride" title="Driver post ride">
 </p>
 
-### Web portals (rider, driver, admin)
+</details>
+
+<details>
+<summary><b>Figma prototype: web</b></summary>
 
 **Login**
 
@@ -200,7 +191,7 @@ Screens from the Figma prototype (section 8 of the SRS).
 
 ![Admin verification and reports](docs/prototype/web/11-admin-verification-and-reports.png)
 
-🎨 **Figma link:** _add the Figma share link here_
+</details>
 
 ## Team
 
@@ -211,3 +202,5 @@ Screens from the Figma prototype (section 8 of the SRS).
 - Israt Jahan Sukonna
 
 Submitted to **Sidratul Muntaha**, Lecturer, Dept. of CSE, UIU, on 11 June 2026.
+
+Fonts: [Jost](https://github.com/indestructible-type/Jost) in the app and Righteous in the logo, both under the SIL Open Font License. Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors.
