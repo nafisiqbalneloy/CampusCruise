@@ -1,4 +1,5 @@
 // A whole ride in two browsers, the way two students would do it, and then the admin's side.
+import { request as ask } from 'node:http';
 import { type Browser, expect, type Page, test } from '@playwright/test';
 
 const STYLE = { version: 8, sources: {}, layers: [{ id: 'background', type: 'background', paint: { 'background-color': '#fff' } }] };
@@ -153,6 +154,9 @@ test('the front door is locked and guarded', async ({ page, request }) => {
   expect(res.headers()['content-security-policy']).toMatch(/script-src 'self' 'nonce-/);
   expect((await request.get('/api/rides')).status()).toBe(401);
   expect((await request.get('/nothing-here')).status()).toBe(404);
+  // Online, a request can arrive without saying how long it is. Logging out has to work then too.
+  const status = await new Promise((done, failed) => { ask(new URL('/api/logout', test.info().project.use.baseURL), { method: 'POST', headers: { 'Transfer-Encoding': 'chunked' } }, (r) => { r.resume(); done(r.statusCode); }).on('error', failed).end(); });
+  expect(status).toBe(200);
   await page.goto('/#/chat/12');
   await expect(page).toHaveURL('/login');
 });
