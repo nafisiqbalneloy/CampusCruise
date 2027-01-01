@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/logo.svg" width="300" alt="CampusCruise logo: a red scooter whose two wheels are the letter C">
+  <img src="docs/logo.svg" width="300" alt="CampusCruise logo: an orange scooter whose two wheels are the letter C">
 </p>
 
 # CampusCruise
@@ -50,11 +50,11 @@ The prototype is now a real full-stack app: a mobile-first web app (installable 
 
 ### The design
 
-The logo is an old-style scooter whose two wheels are the letter C, for Campus Cruise, with a seat long enough for two. In the app every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Red stubs go to campus, navy stubs leave it. On a trip, the scooter moves along the road from Requested to Arrived.
+The logo is an old-style scooter whose two wheels are the letter C, for Campus Cruise, with a seat long enough for two. In the app every ride is a bus ticket: the journey on the left, the fare and free seats on the tear-off stub. Orange stubs go to campus, navy stubs leave it. On a trip, the scooter moves along the road from Requested to Arrived.
 
 There are three kinds of users: **riders** find a seat, **drivers** post rides, and **admins** check student IDs and licences and answer reports and SOS alerts.
 
-Fonts: [Jost](https://github.com/indestructible-type/Jost) in the app and Molle for the name in the logo, both under the SIL Open Font License.
+Fonts: [Jost](https://github.com/indestructible-type/Jost) in the app and Righteous for the name in the logo, both under the SIL Open Font License.
 
 ### Run it
 
