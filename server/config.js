@@ -23,13 +23,14 @@ export async function start() {
     allowedDomain: env.ALLOWED_EMAIL_DOMAIN || 'uiu.ac.bd',
     secureCookie: online || env.NODE_ENV === 'production',
     behindProxy: online,
+    push: { publicKey: env.VAPID_PUBLIC_KEY, privateKey: env.VAPID_PRIVATE_KEY },
     demo: env.DEMO === '1' || temporary,
     temporary,
   });
   const email = env.ADMIN_EMAIL || 'admin@uiu.ac.bd';
   const password = await ensureAdmin(app.db, { email, password: env.ADMIN_PASSWORD });
   if (temporary) {
-    await addDemo(app.db); // the same people get the same ids in every copy
+    await addDemo(app.db, app.geo); // the same people get the same ids in every copy
     shared = (await import('./preview.js')).sharePreview(app.db);
     app.handler = shared.wrap(app.handler);
   }

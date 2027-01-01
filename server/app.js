@@ -3,6 +3,9 @@ import { join, normalize, extname, dirname } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { openDb } from './db.js';
 import { openDemo } from './demo.js';
+import { makeGeo } from './geo.js';
+import { decode, nearRoad } from '../public/geo-math.js';
+import { makePush } from './push.js';
 import { hashPassword, verifyPassword, makeToken, readToken, parseCookies } from './auth.js';
 
 class HttpError extends Error {
@@ -19,9 +22,9 @@ const MIME = {
 };
 
 const SECURITY_HEADERS = {
-  'Content-Security-Policy': "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
+  'Content-Security-Policy': "default-src 'self'; img-src 'self' data: https://tile.openstreetmap.org; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'",
   'X-Content-Type-Options': 'nosniff',
-  'Referrer-Policy': 'same-origin',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
   'X-Frame-Options': 'DENY',
 };
 
@@ -37,10 +40,11 @@ const int = (v, name, min, max) => {
   return n;
 };
 
-export async function createApp({ database = {}, publicDir, secret, allowedDomain = 'uiu.ac.bd', secureCookie = false, demo = false, temporary = false, beforeReply, behindProxy = false } = {}) {
+export async function createApp({ database = {}, publicDir, secret, allowedDomain = 'uiu.ac.bd', secureCookie = false, demo = false, temporary = false, beforeReply, behindProxy = false, push: pushKeys, askMaps } = {}) {
   const db = await openDb(database);
+  const geo = makeGeo(db, askMaps), push = makePush(db, pushKeys);
   const q = {
-    userById: id => db.get('SELECT id,name,email,student_id,phone,role,status,created_at FROM users WHERE id=?', id),
+    userById: id => db.get('SELECT id,name,email,student_id,phone,role,status,is_demo,created_at FROM users WHERE id=?', id),
     userByEmail: email => db.get('SELECT * FROM users WHERE email=?', email),
     vehicle: id => db.get('SELECT model,plate,license_no,status FROM vehicles WHERE user_id=?', id),
     ride: id => db.get('SELECT * FROM ride_view WHERE id=?', id),
@@ -87,6 +91,17 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     return { b, ride };
   };
 
+  /** A point on the map, or null when none was sent. */
+  const point = (lat, lng) => {
+    if (lat == null || lat === '' || lng == null || lng === '') return null;
+    const p = { lat: Number(lat), lng: Number(lng) };
+    if (!(Math.abs(p.lat) <= 90 && Math.abs(p.lng) <= 180)) throw bad('That spot is not on the map');
+    return p;
+  };
+  // Visitors trying the demo and real students never see each other's rides.
+  const rideFor = async (user, id) => { const r = await q.ride(Number(id)); return r && r.demo === user.is_demo ? r : null; };
+  const first = name => name.split(' ')[0];
+
   // ---------- routes ----------
   const routes = [];
   const route = (method, path, handler) => {
@@ -129,7 +144,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
   route('POST', '/api/demo', async ctx => {
     if (!demo) throw notFound();
     if (!await allow(`demo ${ctx.ip}`, 30, 15)) throw new HttpError(429, 'Too many tries, wait a few minutes');
-    const id = await openDemo(db, ctx.body.as === 'driver' ? 'driver' : 'rider');
+    const id = await openDemo(db, geo, ctx.body.as === 'driver' ? 'driver' : 'rider');
     setSession(ctx.res, id);
     return { data: { user: await q.userById(id) } };
   });
@@ -175,18 +190,65 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     return { data: { ok: true } };
   });
 
+  // --- maps ---
+  const mapAnswer = async work => { try { return await work(); } catch { throw new HttpError(503, 'The map search isn’t answering. Put the pin on the map instead.'); } };
+  route('GET', '/api/places', async ctx => {
+    const u = needApproved(ctx);
+    if (!await allow(`map ${u.id}`, 120, 60)) throw new HttpError(429, 'Too many map searches. Wait a little.');
+    const places = await mapAnswer(() => geo.search(str(ctx.query.q, 'Place', { min: 2, max: 80 })));
+    return { data: { places } };
+  });
+  route('GET', '/api/places/at', async ctx => {
+    const u = needApproved(ctx), p = point(ctx.query.lat, ctx.query.lng);
+    if (!p) throw bad('Pick a spot on the map');
+    if (!await allow(`map ${u.id}`, 120, 60)) throw new HttpError(429, 'Too many map searches. Wait a little.');
+    return { data: { place: await mapAnswer(() => geo.at(p)) } };
+  });
+  route('GET', '/api/road', async ctx => {
+    const u = needApproved(ctx), a = point(ctx.query.from_lat, ctx.query.from_lng), b = point(ctx.query.to_lat, ctx.query.to_lng);
+    if (!a || !b) throw bad('Pick both places');
+    if (!await allow(`map ${u.id}`, 120, 60)) throw new HttpError(429, 'Too many map searches. Wait a little.');
+    const road = await geo.road(a, b);
+    return { data: { road: { ...road, fare: Math.max(20, Math.round((10 + road.km * 5) / 5) * 5) } } };
+  });
+
+  // --- notifications ---
+  route('GET', '/api/push', () => ({ data: { key: push.key } }));
+  route('POST', '/api/push', async ctx => {
+    const u = needUser(ctx), sub = ctx.body.sub;
+    if (!push.valid(sub)) throw bad('This browser can’t get notifications');
+    await db.run('INSERT INTO push_subs (endpoint,user_id,sub) VALUES (?,?,?) ON CONFLICT (endpoint) DO UPDATE SET user_id=excluded.user_id, sub=excluded.sub', sub.endpoint, u.id, JSON.stringify({ endpoint: sub.endpoint, keys: { p256dh: sub.keys.p256dh, auth: sub.keys.auth } }));
+    return { status: 201, data: { ok: true } };
+  });
+  route('POST', '/api/push/off', async ctx => {
+    const u = needUser(ctx);
+    await db.run('DELETE FROM push_subs WHERE endpoint=? AND user_id=?', String(ctx.body.endpoint || ''), u.id);
+    return { data: { ok: true } };
+  });
+
   // --- rides ---
   route('GET', '/api/rides', async ctx => {
     needApproved(ctx);
     const { from = '', to = '', date = '', max_fare = '' } = ctx.query;
-    let sql = "SELECT * FROM ride_view WHERE status='open' AND seats_left > 0 AND depart_at >= utc_now('-30 minutes')";
-    const args = [];
-    if (from) { sql += ' AND origin ILIKE ?'; args.push(`%${from}%`); }
-    if (to) { sql += ' AND destination ILIKE ?'; args.push(`%${to}%`); }
+    const u = ctx.user, start = point(ctx.query.from_lat, ctx.query.from_lng), end = point(ctx.query.to_lat, ctx.query.to_lng);
+    let sql = "SELECT * FROM ride_view WHERE status='open' AND seats_left > 0 AND depart_at >= utc_now('-30 minutes') AND demo=?";
+    const args = [u.is_demo];
     if (date) { sql += " AND to_char(depart_at::timestamp + interval '6 hours','YYYY-MM-DD')=?"; args.push(date); }
     if (max_fare) { sql += ' AND fare<=?'; args.push(int(max_fare, 'Max fare', 0, 100000)); }
-    sql += ' ORDER BY depart_at LIMIT 100';
-    const rides = await db.all(sql, ...args);
+    sql += ' ORDER BY depart_at LIMIT 200';
+    const has = (text, part) => text.toLowerCase().includes(String(part).trim().toLowerCase());
+    const WALK = 1500; // metres someone would go to meet the bike
+    const rides = [];
+    for (const r of await db.all(sql, ...args)) {
+      const road = r.o_lat == null ? null : r.path ? decode(r.path) : [{ lat: r.o_lat, lng: r.o_lng }, { lat: r.d_lat, lng: r.d_lng }];
+      const on = start && road && nearRoad(start, road), off = end && road && nearRoad(end, road);
+      // With points: the bike must pass near both, in the right order. Without: compare names.
+      if (from && !(on ? on.metres <= WALK : has(r.origin, from))) continue;
+      if (to && !(off ? off.metres <= WALK : has(r.destination, to))) continue;
+      if (on && off && on.at >= off.at) continue;
+      rides.push(on ? { ...r, walk: Math.round(on.metres / 10) * 10 } : r);
+      if (rides.length === 100) break;
+    }
     return { data: { rides } };
   });
 
@@ -195,7 +257,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const u = needApproved(ctx);
     const routines = await db.all('SELECT weekday,time,place FROM routines WHERE user_id=?', u.id);
     if (!routines.length) return { data: { rides: [], hint: 'Add your class routine in Profile to get matches' } };
-    const rides = await db.all("SELECT * FROM ride_view WHERE status='open' AND seats_left > 0 AND driver_id<>? AND depart_at >= utc_now() ORDER BY depart_at LIMIT 200", u.id);
+    const rides = await db.all("SELECT * FROM ride_view WHERE status='open' AND seats_left > 0 AND driver_id<>? AND demo=? AND depart_at >= utc_now() ORDER BY depart_at LIMIT 200", u.id, u.is_demo);
     const minutes = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
     const scored = [];
     for (const r of rides) {
@@ -221,16 +283,20 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const b = ctx.body;
     const when = new Date(String(b.depart_at));
     if (Number.isNaN(when.getTime()) || when.getTime() < Date.now() - 5 * 60000) throw bad('Pick a departure time in the future');
-    const { id } = await db.get('INSERT INTO rides (driver_id,origin,destination,depart_at,seats,fare,note) VALUES (?,?,?,?,?,?,?) RETURNING id', 
-      u.id, str(b.origin, 'Pickup', { max: 100 }), str(b.destination, 'Destination', { max: 100 }),
-      when.toISOString().slice(0, 19).replace('T', ' '),
-      int(b.seats, 'Seats', 1, 3), int(b.fare, 'Fare', 0, 5000), String(b.note || '').trim().slice(0, 200));
+    const start = point(b.o_lat, b.o_lng), end = point(b.d_lat, b.d_lng);
+    const origin = str(b.origin, 'Pickup', { max: 100 }), destination = str(b.destination, 'Destination', { max: 100 });
+    const seats = int(b.seats, 'Seats', 1, 3), fare = int(b.fare, 'Fare', 0, 5000);
+    const road = start && end ? await geo.road(start, end) : {};
+    if (road.km > 80) throw bad('That is too far for a campus ride');
+    const { id } = await db.get('INSERT INTO rides (driver_id,origin,destination,depart_at,seats,fare,note,o_lat,o_lng,d_lat,d_lng,km,mins,path) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?) RETURNING id',
+      u.id, origin, destination, when.toISOString().slice(0, 19).replace('T', ' '), seats, fare, String(b.note || '').trim().slice(0, 200),
+      start?.lat ?? null, start?.lng ?? null, end?.lat ?? null, end?.lng ?? null, road.km ?? null, road.mins ?? null, road.path ?? null);
     return { status: 201, data: { ride: await q.ride(id) } };
   });
 
   route('GET', '/api/rides/:id', async ctx => {
     const u = needApproved(ctx);
-    const r = await q.ride(Number(ctx.params.id));
+    const r = await rideFor(u, ctx.params.id);
     if (!r) throw notFound('Ride not found');
     const out = { ride: r };
     if (u.id === r.driver_id) {
@@ -250,6 +316,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const next = { start: ['open', 'started'], finish: ['started', 'done'], cancel: ['open', 'cancelled'] }[action];
     if (!next) throw bad('Unknown action');
     if (r.status !== next[0]) throw bad(`Ride is ${r.status}; cannot ${action}`);
+    const told = await db.all(`SELECT id,rider_id FROM bookings WHERE ride_id=? AND status ${action === 'cancel' ? "IN ('pending','accepted')" : "='accepted'"}`, r.id);
     await db.tx(async t => {
       const now = await t.get('SELECT status FROM rides WHERE id=? FOR UPDATE', r.id);
       if (now.status !== next[0]) throw bad(`Ride is ${now.status}; cannot ${action}`);
@@ -257,25 +324,30 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
       if (action === 'cancel') await t.run("UPDATE bookings SET status='cancelled' WHERE ride_id=? AND status IN ('pending','accepted')", r.id);
       if (action === 'start') await t.run("UPDATE bookings SET status='rejected' WHERE ride_id=? AND status='pending'", r.id);
     });
+    const news = { start: ['Your ride has started', 'Follow the bike on the map.'], finish: ['You’ve arrived', 'How was the ride?'], cancel: ['Your ride was cancelled', `${r.origin} to ${r.destination}`] }[action];
+    for (const p of told) await push.tell([p.rider_id], news[0], news[1], `/#/chat/${p.id}`);
     return { data: { ride: await q.ride(r.id) } };
   });
 
   route('POST', '/api/rides/:id/bookings', async ctx => {
     const u = needApproved(ctx);
-    const r = await q.ride(Number(ctx.params.id));
+    const r = await rideFor(u, ctx.params.id);
     if (!r || r.status !== 'open') throw notFound('This ride is no longer open');
     if (r.driver_id === u.id) throw bad('You cannot book your own ride');
     const seats = int(ctx.body.seats ?? 1, 'Seats', 1, 3);
     if (seats > r.seats_left) throw bad('Not enough seats left');
     const existing = await db.get('SELECT id,status FROM bookings WHERE ride_id=? AND rider_id=?', r.id, u.id);
     if (existing && ['pending', 'accepted'].includes(existing.status)) throw new HttpError(409, 'You already requested this ride');
+    const meet = point(ctx.body.p_lat, ctx.body.p_lng), pickup = meet ? str(ctx.body.pickup, 'Pickup place', { max: 100 }) : null;
+    if (meet && r.path && nearRoad(meet, decode(r.path)).metres > 3000) throw bad('That pickup is too far from this route. Pick a spot closer to the line.');
     let id;
     if (existing) {
-      await db.run("UPDATE bookings SET status='pending', seats=?, fare=?, pay_method=NULL, pay_status='unpaid', txn_id=NULL WHERE id=?", seats, r.fare * seats, existing.id);
+      await db.run("UPDATE bookings SET status='pending', seats=?, fare=?, pay_method=NULL, pay_status='unpaid', txn_id=NULL, pickup=?, p_lat=?, p_lng=? WHERE id=?", seats, r.fare * seats, pickup, meet?.lat ?? null, meet?.lng ?? null, existing.id);
       id = existing.id;
     } else {
-      ({ id } = await db.get('INSERT INTO bookings (ride_id,rider_id,seats,fare) VALUES (?,?,?,?) RETURNING id', r.id, u.id, seats, r.fare * seats));
+      ({ id } = await db.get('INSERT INTO bookings (ride_id,rider_id,seats,fare,pickup,p_lat,p_lng) VALUES (?,?,?,?,?,?,?) RETURNING id', r.id, u.id, seats, r.fare * seats, pickup, meet?.lat ?? null, meet?.lng ?? null));
     }
+    await push.tell([r.driver_id], `${first(u.name)} wants a seat`, `${pickup || r.origin} to ${r.destination}`, `/#/ride/${r.id}`);
     return { status: 201, data: { booking: await q.booking(id) } };
   });
 
@@ -295,7 +367,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const u = needApproved(ctx);
     const r = await q.ride(Number(ctx.params.id));
     if (!r || !await participant(u, r)) throw notFound('Ride not found');
-    return { data: { status: r.status, location: await db.get('SELECT lat,lng,updated_at FROM locations WHERE ride_id=?', r.id) || null } };
+    return { data: { status: r.status, location: (r.status === 'started' && await db.get('SELECT lat,lng,updated_at FROM locations WHERE ride_id=?', r.id)) || null } };
   });
 
   route('POST', '/api/rides/:id/ratings', async ctx => {
@@ -359,7 +431,19 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
         await t.run("UPDATE bookings SET pay_status='paid' WHERE id=?", b.id);
       } else throw bad('Unknown action');
     });
+    const news = { accept: [b.rider_id, `${first(u.name)} said yes`, 'Your seat is confirmed. Open the trip to chat and pay.'], reject: [b.rider_id, `${first(u.name)} can’t take you`, 'Have a look at the other rides.'],
+      cancel: [ride.driver_id, `${first(u.name)} cancelled`, `${ride.origin} to ${ride.destination}`] }[action];
+    if (news) await push.tell([news[0]], news[1], news[2], action === 'cancel' ? `/#/ride/${ride.id}` : `/#/chat/${b.id}`);
     return { data: { booking: await q.booking(b.id) } };
+  });
+
+  // One trip with everything its page needs. Phone numbers are shared only once a seat is confirmed.
+  route('GET', '/api/bookings/:id', async ctx => {
+    const u = needApproved(ctx);
+    const { b, ride } = await bookingAccess(u, Number(ctx.params.id));
+    const other = u.id === b.rider_id ? ride.driver_id : b.rider_id;
+    const phone = b.status === 'accepted' && ride.status !== 'done' ? (await q.userById(other)).phone : '';
+    return { data: { booking: b, phone } };
   });
 
   route('GET', '/api/bookings/:id/messages', async ctx => {
@@ -376,6 +460,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const offer = ctx.body.offer == null || ctx.body.offer === '' ? null : int(ctx.body.offer, 'Offer', 0, 5000 * 3);
     const body = offer != null && !ctx.body.body ? `Proposed fare: ৳${offer}` : str(ctx.body.body, 'Message', { max: 500 });
     const { id } = await db.get('INSERT INTO messages (booking_id,sender_id,body,offer) VALUES (?,?,?,?) RETURNING id', b.id, u.id, body, offer);
+    await push.tell([u.id === b.rider_id ? b.ride.driver_id : b.rider_id], `${first(u.name)}${offer == null ? '' : ` offers ৳${offer}`}`, body, `/#/chat/${b.id}`);
     return { status: 201, data: { id } };
   });
 
@@ -422,6 +507,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const lat = Number.isFinite(Number(ctx.body.lat)) ? Number(ctx.body.lat) : null;
     const lng = Number.isFinite(Number(ctx.body.lng)) ? Number(ctx.body.lng) : null;
     const { id } = await db.get('INSERT INTO sos (user_id,ride_id,lat,lng,message) VALUES (?,?,?,?,?) RETURNING id', u.id, rideId, lat, lng, String(ctx.body.message || '').trim().slice(0, 200));
+    if (!u.is_demo) await push.tell((await db.all("SELECT id FROM users WHERE role='admin'")).map(a => a.id), `SOS from ${u.name}`, u.phone ? `Call ${u.phone} now.` : 'Open the admin page now.', '/#/admin');
     return { status: 201, data: { id } };
   });
 
@@ -467,6 +553,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const t = await q.userById(id);
     if (!t || t.role === 'admin') throw notFound('User not found');
     await db.run('UPDATE users SET status=? WHERE id=?', status, id);
+    if (status === 'approved' && t.status !== 'approved') await push.tell([id], 'You’re verified', 'You can find and offer rides now.', '/#/');
     return { data: { user: await q.userById(id) } };
   });
 
@@ -576,7 +663,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     }
   }
 
-  return { handler, db };
+  return { handler, db, geo };
 }
 
 export function loadSecret(dataDir) {

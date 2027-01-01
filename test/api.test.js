@@ -275,3 +275,66 @@ test('wrong passwords are limited, and the demo opens only when it is switched o
   assert.equal((await rider.get('/api/rides/99999999999999')).status, 404);
   open.server.closeAllConnections(); open.server.close(); await open.db.close();
 });
+
+// A made-up map service: one straight road, one place.
+const road = '_y`pCq||fPaPv_@h@x@gTqJuTyBgXtAc_@i@w`BpPtN_CgGc|AwJa}AlC|\\hL{AxCiB'; // Aftabnagar to UIU, as OSRM sent it
+const maps = { calls: 0, down: false };
+const askMaps = async url => {
+  maps.calls++;
+  if (maps.down) throw new Error('down');
+  const body = url.includes('/route/') ? { routes: [{ distance: 8497.4, geometry: road }] }
+    : url.includes('/search') ? [{ name: 'Post Office', display_name: 'Post Office, Badda, Dhaka', lat: '23.78', lon: '90.426' }] : { name: 'Lake Road', display_name: 'Lake Road, Badda, Dhaka', lat: '23.78', lon: '90.426' };
+  return { ok: true, json: async () => body };
+};
+const OFF = { o_lat: 23.766, o_lng: 90.429, d_lat: 23.7975, d_lng: 90.4497 };
+
+test('maps: roads, search on the way, pickups, demo kept apart, notifications', async () => {
+  const sent = [];
+  const keys = { publicKey: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', privateKey: 'UUxI4O8-FbRouAevSmBQ6o18hgE4nSG3qwvJTfKc-ls', send: async (s, text) => { sent.push([s.endpoint, JSON.parse(text)]); } };
+  const ctx = await boot({ askMaps, push: keys, demo: true });
+  const admin = ctx.client(); await admin.post('/api/login', { email: 'admin@uiu.ac.bd', password: 'adminpass1' });
+  const driver = await signedInStudent(ctx, 1), rider = await signedInStudent(ctx, 2);
+  for (const p of [driver, rider]) await approve(admin, p.id);
+  await driver.c.post('/api/driver/apply', { model: 'R15', plate: 'DHAKA-METRO-LA-1234', license_no: 'DL-998877' });
+  await admin.patch(`/api/admin/drivers/${driver.id}`, { status: 'approved' });
+
+  const sub = { endpoint: 'https://fcm.googleapis.com/fcm/send/abc', keys: { p256dh: 'x', auth: 'y' } };
+  assert.equal((await driver.c.post('/api/push', { sub: { ...sub, endpoint: 'https://evil.example/x' } })).status, 400);
+  assert.equal((await driver.c.post('/api/push', { sub })).status, 201);
+
+  const r = await driver.c.post('/api/rides', { origin: 'Aftabnagar', destination: 'UIU Campus', depart_at: inAnHour(), seats: 2, fare: 50, ...OFF });
+  assert.equal(r.status, 201); assert.equal(r.data.ride.km, 8.5); assert.ok(r.data.ride.path);
+
+  const find = (a, b) => rider.c.get(`/api/rides?from=x&to=y&from_lat=${a[0]}&from_lng=${a[1]}&to_lat=${b[0]}&to_lng=${b[1]}`);
+  const mid = [23.7806, 90.4257], uiu = [23.7975, 90.4497];
+  assert.equal((await find(mid, uiu)).data.rides.length, 1, 'passes on the way');
+  assert.equal((await find(uiu, mid)).data.rides.length, 0, 'not the other way round');
+  assert.equal((await find([23.874, 90.4006], uiu)).data.rides.length, 0, 'Uttara is nowhere near');
+
+  const before = maps.calls;
+  await rider.c.get('/api/places?q=post%20office'); const again = await rider.c.get('/api/places?q=Post%20Office');
+  assert.equal(again.data.places[0].name, 'Post Office'); assert.equal(maps.calls, before + 1, 'asked once, then remembered');
+  maps.down = true;
+  assert.equal((await rider.c.get('/api/places?q=nowhere')).status, 503);
+  const line = (await rider.c.get('/api/road?from_lat=23.7&from_lng=90.4&to_lat=23.8&to_lng=90.4')).data.road;
+  assert.equal(line.path, null); assert.ok(line.km > 11);
+  maps.down = false;
+
+  const id = r.data.ride.id;
+  assert.equal((await rider.c.post(`/api/rides/${id}/bookings`, { seats: 1, pickup: 'Uttara', p_lat: 23.874, p_lng: 90.4006 })).status, 400);
+  const b = await rider.c.post(`/api/rides/${id}/bookings`, { seats: 1, pickup: 'Badda', p_lat: mid[0], p_lng: mid[1] });
+  assert.equal(b.status, 201); assert.equal(b.data.booking.pickup, 'Badda');
+  assert.equal(sent.length, 1); assert.match(sent[0][1].title, /wants a seat/);
+  const one = `/api/bookings/${b.data.booking.id}`;
+  assert.equal((await rider.c.get(one)).data.phone, '', 'no phone number before the yes');
+  await driver.c.patch(one, { action: 'accept' });
+  assert.equal((await rider.c.get(one)).data.phone, '01700000000');
+
+  const look = ctx.client(); await look.post('/api/demo', { as: 'rider' });
+  const demo = (await look.get('/api/rides')).data.rides;
+  assert.ok(demo.length >= 3 && demo.every(x => x.demo), 'visitors see only demo rides');
+  assert.ok((await rider.c.get('/api/rides')).data.rides.every(x => !x.demo), 'students see only real rides');
+  assert.equal((await look.get(`/api/rides/${id}`)).status, 404);
+  assert.equal((await look.get(one)).status, 403);
+  ctx.server.close();
+});

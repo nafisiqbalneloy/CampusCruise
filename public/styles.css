@@ -14,6 +14,7 @@
   --stub: 7rem;
 }
 * { box-sizing: border-box; margin: 0; }
+[hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
 body { font: 400 1.0625rem/1.45 Jost, "Noto Sans Bengali", "Hind Siliguri", system-ui, sans-serif; color: var(--navy); background: var(--mist); min-height: 100dvh; padding-bottom: calc(5rem + env(safe-area-inset-bottom)); }
 h1 { font-size: clamp(2.1rem, 7vw, 3.1rem); font-weight: 700; line-height: 1.02; letter-spacing: -.015em; text-wrap: balance; }
@@ -123,6 +124,39 @@ a.ticket:hover .stub { filter: brightness(1.08); }
 .progress ol { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: .45rem; text-align: center; font-size: .9375rem; color: var(--soft); }
 .progress li[aria-current] { color: var(--navy); font-weight: 700; }
 
+/* Map */
+.map { position: relative; z-index: 0; height: 17rem; border-radius: .9rem; overflow: hidden; background: #dbe7ea; display: grid; place-items: center; font: inherit; }
+.map.small { height: 11rem; }
+.map.leaflet-container { font: 400 .8125rem/1.3 Jost, system-ui, sans-serif; }
+.map .leaflet-tile-pane { filter: saturate(.7); }
+.map .leaflet-control-zoom a { color: var(--navy); width: 2.5rem; height: 2.5rem; line-height: 2.4rem; }
+.pin svg, .pin img { display: block; width: 100%; height: 100%; }
+.pin.bike { transition: transform 1s linear; }
+.pin.bike::before { content: ""; position: absolute; inset: 0; background: #fff; border-radius: 50%; box-shadow: 0 0 0 3px var(--navy); }
+.map .pin.bike img { position: relative; width: 58px; height: 58px; padding: 9px; object-fit: contain; }
+.faretag b { position: absolute; transform: translate(-50%, -130%); background: var(--red); color: #fff; font-size: 1.0625rem; line-height: 1; padding: .4rem .6rem; border-radius: .5rem; box-shadow: 0 0 0 2px #fff; white-space: nowrap; }
+.tripfacts { font-weight: 600; margin-top: .6rem; } .tripfacts:empty { display: none; }
+.mapside .btn { margin-top: .6rem; }
+.results { display: grid; gap: 0 1.5rem; padding-top: 1.25rem; }
+.results > * { min-width: 0; }
+.placefield { width: 100%; justify-content: flex-start; text-align: left; font-weight: 400; font-size: 1.0625rem; background: #fff; color: var(--navy); border: 2px solid var(--line); border-radius: .7rem; padding: .55rem .8rem; }
+.placefield:hover { background: #fff; border-color: var(--navy); }
+.placefield span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.placefield.none { color: #5f7089; }
+.fromto .placefield { border: 0; padding: 0 0 .3rem; min-height: 2.3rem; font-size: 1.25rem; font-weight: 600; background: none; }
+.fromto .placefield.none { font-weight: 400; }
+.fromto > div { min-width: 0; }
+.pickrow { background: var(--mist); border-radius: .7rem; padding: .7rem .9rem; } .pickrow span, .pickrow b { display: block; } .pickrow > div { min-width: 0; overflow-wrap: anywhere; }
+.picker { height: 92dvh; } .picker[open] { display: flex; flex-direction: column; }
+.pickhead { padding: 1.1rem 1.25rem .6rem; }
+.pickbody { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .75rem; padding: 0 1.25rem calc(1.25rem + env(safe-area-inset-bottom)); }
+.pickbody .grid2 button { font-size: 1.0625rem; padding-inline: .5rem; }
+.places { overflow-y: auto; flex: 1; min-height: 0; }
+.place { width: 100%; justify-content: flex-start; text-align: left; gap: .9rem; background: none; color: var(--navy); border-radius: 0; border-bottom: 1px solid var(--line); padding: .7rem .2rem; font-size: 1.125rem; }
+.place:hover { background: var(--mist); } .place b, .place small { display: block; } .place small { font-weight: 400; font-size: 1rem; color: var(--soft); }
+.pinmap { position: relative; flex: 1; min-height: 12rem; } .pinmap .map { height: 100%; }
+.aim { position: absolute; z-index: 2; left: 50%; top: 50%; width: 2.2rem; height: 3rem; transform: translate(-50%, -100%); pointer-events: none; background: url(/pin.svg) center / contain no-repeat; }
+
 /* Panels and notes */
 .panel { box-shadow: inset 0 0 0 1.5px var(--line); background: #fff; border-radius: .9rem; padding: 1.1rem; }
 .note { display: flex; gap: .7rem; align-items: flex-start; background: #fff3dc; border-left: .35rem solid var(--lamp); border-radius: .3rem .7rem .7rem .3rem; padding: .8rem 1rem; margin-bottom: 1.25rem; }
@@ -199,6 +233,10 @@ dialog .in { padding: 1.35rem 1.25rem calc(1.5rem + env(safe-area-inset-bottom))
   .topbar nav a { padding: .5rem .9rem; border-radius: .6rem; font-weight: 500; text-decoration: none; }
   .topbar nav a:hover { background: #ffffff80; }
   .topbar nav a[aria-current] { background: var(--navy); color: #fff; }
+  .results { grid-template-columns: 1fr 1.05fr; padding-top: 2rem; align-items: start; }
+  .results .mapside { grid-column: 2; grid-row: 1; position: sticky; top: 5.25rem; } .results > :last-child { grid-column: 1; grid-row: 1; }
+  .results .map { height: min(34rem, calc(100dvh - 9rem)); } .results .tickets { grid-template-columns: 1fr; } .results .sub:first-child, .results div:empty + .sub { margin-top: 0; }
+  .picker { height: min(44rem, 90dvh); width: 34rem; }
   .where { padding-top: 2rem; }
   .where .wrap { grid-template-columns: 1fr 1.15fr; gap: 3rem; align-items: start; }
   .where h1 { font-size: 4rem; }

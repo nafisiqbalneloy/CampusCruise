@@ -1,5 +1,6 @@
 // PostgreSQL everywhere. Online it is the database behind DATABASE_URL; on your own computer and in the tests it is
 // PGlite, a full Postgres that runs inside Node, so `npm start` needs no database setup.
+import { createHash } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 
 // Times are stored as UTC text, 'YYYY-MM-DD HH:MM:SS', which sorts and compares correctly.
@@ -122,15 +123,30 @@ CREATE TABLE IF NOT EXISTS attempts (
   resets_at TIMESTAMPTZ NOT NULL
 );
 
+CREATE TABLE IF NOT EXISTS geo_cache (key TEXT PRIMARY KEY, body TEXT NOT NULL, created_at TEXT NOT NULL DEFAULT (utc_now()));
+CREATE TABLE IF NOT EXISTS push_subs (endpoint TEXT PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, sub TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS idx_push_user ON push_subs(user_id);
+
+ALTER TABLE users ADD COLUMN IF NOT EXISTS is_demo BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE users SET is_demo = TRUE WHERE email IN ('demo.rider@bscse.uiu.ac.bd', 'demo.driver@bscse.uiu.ac.bd', 'demo.driver2@bscse.uiu.ac.bd');
+ALTER TABLE rides ADD COLUMN IF NOT EXISTS o_lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS o_lng DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS d_lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS d_lng DOUBLE PRECISION,
+  ADD COLUMN IF NOT EXISTS km DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS mins INTEGER, ADD COLUMN IF NOT EXISTS path TEXT;
+ALTER TABLE bookings ADD COLUMN IF NOT EXISTS pickup TEXT, ADD COLUMN IF NOT EXISTS p_lat DOUBLE PRECISION, ADD COLUMN IF NOT EXISTS p_lng DOUBLE PRECISION;
+
+-- Views can't gain columns in the middle, so they are built again.
+DROP VIEW IF EXISTS booking_view, ride_view, person_view;
+
 -- What the app shows for a person, a ride and a booking, each in one query.
 CREATE OR REPLACE VIEW person_view AS
-  SELECT u.id, json_build_object('id', u.id, 'name', u.name, 'rating',
+  SELECT u.id, u.is_demo, json_build_object('id', u.id, 'name', u.name, 'rating',
     (SELECT json_build_object('avg', ROUND(AVG(stars), 1), 'n', COUNT(*)) FROM ratings WHERE to_id = u.id)) AS person
   FROM users u;
 
 CREATE OR REPLACE VIEW ride_view AS
   SELECT r.*,
     r.seats - (SELECT COALESCE(SUM(b.seats), 0)::int FROM bookings b WHERE b.ride_id = r.id AND b.status = 'accepted') AS seats_left,
+    p.is_demo AS demo,
     p.person AS driver,
     (SELECT json_build_object('model', v.model, 'plate', v.plate) FROM vehicles v WHERE v.user_id = r.driver_id) AS vehicle
   FROM rides r JOIN person_view p ON p.id = r.driver_id;
@@ -153,6 +169,11 @@ function wrap(query) {
   };
 }
 
+// The tables are only touched when the schema above has changed since the last start.
+const VERSION = createHash('sha256').update(SCHEMA).digest('hex').slice(0, 16);
+const SAVE_VERSION = `CREATE TABLE IF NOT EXISTS meta (version TEXT NOT NULL); DELETE FROM meta; INSERT INTO meta VALUES ('${VERSION}');`;
+const upToDate = async (db) => { try { return (await db.get('SELECT version FROM meta'))?.version === VERSION; } catch { return false; } };
+
 /** Opens the database and creates any missing tables. `tx(fn)` runs fn in a transaction and rolls back if it throws. */
 export async function openDb({ url, dir } = {}) {
   if (url) {
@@ -172,12 +193,14 @@ export async function openDb({ url, dir } = {}) {
       } finally { c.release(); }
     };
     // The lock stops two servers that start together from creating the same table twice.
-    await tx(async (_, c) => { await c.query('SELECT pg_advisory_xact_lock(4165)'); await c.query(SCHEMA); });
-    return { ...wrap((sql, args) => pool.query(sql, args)), tx, close: () => pool.end() };
+    const db = { ...wrap((sql, args) => pool.query(sql, args)), tx, close: () => pool.end() };
+    if (!await upToDate(db)) await tx(async (_, c) => { await c.query('SELECT pg_advisory_xact_lock(4165)'); await c.query(SCHEMA + SAVE_VERSION); });
+    return db;
   }
   const { PGlite } = await import('@electric-sql/pglite');
   if (dir) mkdirSync(dir, { recursive: true });
   const lite = await PGlite.create(dir);
-  await lite.exec(SCHEMA);
+  const ready = wrap((sql, args) => lite.query(sql, args));
+  if (!await upToDate(ready)) await lite.exec(SCHEMA + SAVE_VERSION);
   return { ...wrap((sql, args) => lite.query(sql, args)), tx: (fn) => lite.transaction((t) => fn(wrap((sql, args) => t.query(sql, args)))), close: () => lite.close() };
 }

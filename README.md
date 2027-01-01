@@ -23,7 +23,9 @@ Commuting to campus is expensive, slow and sometimes unsafe. Commercial apps suc
 - **Smart matching**: suggests rides from route similarity and uploaded class routines
 - **In-app chat and fare negotiation**
 - **Payments**: bKash, Nagad or cash
-- **Live GPS tracking and Emergency SOS**
+- **A real map**: search places, pin a pickup, see the road, distance and a fair fare
+- **Rides on your way**: finds bikes that pass near you, not just ones that start where you are
+- **Live GPS tracking** with minutes left, notifications, calls and Emergency SOS
 - **Ratings and reviews** for riders and drivers
 - **Complaints and admin dashboard**: verification, moderation, suspension and bans
 
@@ -79,6 +81,7 @@ Demo logins after `npm run seed` (password `password123`): `demo.rider@bscse.uiu
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | first admin account | `admin@uiu.ac.bd` / random |
 | `ALLOWED_EMAIL_DOMAIN` | who may register | `uiu.ac.bd` |
 | `SESSION_SECRET` | cookie signing key | generated into `DATA_DIR` |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | turn on notifications (make a pair with `npx web-push generate-vapid-keys`) | off |
 | `DEMO` | `1` lets visitors look around as a made-up rider or driver | off |
 
 ### Put it online
@@ -98,7 +101,9 @@ The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index
 | Booking request, driver approval, seat management | ✅ seats can't be oversold |
 | In-app chat and fare negotiation | ✅ offers the other side accepts (polling every 4 s) |
 | Payments (bKash, Nagad, cash) | 🟡 **demo mode**: records a fake transaction, cash is confirmed by the driver. Real gateways need merchant credentials |
-| Live GPS tracking | 🟡 browser geolocation, shared by the driver, link opens OpenStreetMap |
+| Map, places and roads | ✅ OpenStreetMap tiles (Leaflet), Nominatim/Photon search, OSRM roads. These are free shared services: fine for a campus, a paid map service is needed for heavy traffic |
+| Live GPS tracking | ✅ the driver's phone shares its location while CampusCruise is open on screen; a web app can't do it in the background |
+| Notifications | ✅ Web Push, when `VAPID_PUBLIC_KEY` and `VAPID_PRIVATE_KEY` are set |
 | Emergency SOS | 🟡 alert with location appears in the admin dashboard; no SMS or push yet |
 | Ratings and reviews | ✅ both directions, after a finished ride |
 | Complaints and admin dashboard | ✅ verification queues, reports, SOS, ban/suspend |

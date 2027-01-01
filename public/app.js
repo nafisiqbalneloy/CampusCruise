@@ -1,4 +1,7 @@
 // CampusCruise front end: vanilla ES modules, hash routing, no inline scripts or styles (strict CSP).
+import { PLACES } from '/places.js?v=6';
+import { metres, decode, nearRoad, along } from '/geo-math.js?v=6';
+
 const $ = (sel) => document.querySelector(sel);
 const app = $('#app');
 let me = null; // { user, vehicle, rating, routines }
@@ -29,6 +32,10 @@ const ICONS = {
   send: 'M5 12h13M12 5.500l6.500 6.500l-6.500 6.500',
   close: 'M6 6l12 12M18 6L6 18',
   plus: 'M12 5v14M5 12h14',
+  here: 'M12 5a7 7 0 1 1 0 14a7 7 0 0 1 0-14ZM12 2v3M12 19v3M2 12h3M19 12h3M12 10.500a1.500 1.500 0 1 1 0 3a1.500 1.500 0 0 1 0-3Z',
+  map: 'M9 4L3.500 6.500V20L9 17.500l6 2.500l5.500-2.500V4L15 6.500ZM9 4v13.500M15 6.500V20',
+  call: 'M6 3.500h3l1.700 4.500l-2.200 1.600a12 12 0 0 0 5.900 5.900l1.600-2.200l4.500 1.700v3c0 1.200-.9 2-2 2C10.500 19.500 4 13 4 5.500c0-1.100.8-2 2-2Z',
+  bell: 'M6 16.500V11a6 6 0 0 1 12 0v5.500l1.500 1.500h-15ZM10 20.500h4',
   flag: 'M6 21V4h11l-2 4l2 4H6',
 };
 const SOLID = {
@@ -87,7 +94,8 @@ const act = (fn, ok) => async (e) => {
   try { await fn(e); if (ok) toast(ok); } catch (err) { toast(err.message, true); } finally { if (btn) btn.disabled = false; }
 };
 const every = (ms, fn) => timers.push(setInterval(fn, ms));
-const clearTimers = () => { timers.forEach(clearInterval); timers = []; };
+let maps = []; // functions that take a page's maps down
+const clearTimers = () => { timers.forEach(clearInterval); timers = []; maps.forEach((off) => off()); maps = []; };
 const reload = () => route(true);
 
 // ---------- form parts ----------
@@ -120,6 +128,117 @@ function confirmSheet(title, text, yes, fn, ok) {
     h('button', { class: 'plain block', onclick: () => d.close() }, 'Go back'));
 }
 
+// ---------- maps and places ----------
+/** A box that turns into a map. ready() gets the drawing helpers from map.js. */
+function mapBox(ready, { cls = '', still = true, label = 'Map' } = {}) {
+  const el = h('div', { class: `map ${cls}`, role: 'region', 'aria-label': label });
+  import('/map.js?v=6').then(({ fillMap }) => maps.push(fillMap(el, ready, { still }))).catch(() => el.replaceChildren(h('p', { class: 'soft' }, 'The map didn’t load. Check your internet.')));
+  return el;
+}
+const spot = (r, k) => (r[`${k}_lat`] == null ? null : { lat: r[`${k}_lat`], lng: r[`${k}_lng`] });
+const drive = (r) => (r.km == null ? '' : `${r.km} km, about ${r.mins} min`);
+const whereAmI = (ms) => new Promise((res) => (navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res({ lat: p.coords.latitude, lng: p.coords.longitude }), () => res(null), { timeout: ms, enableHighAccuracy: true }) : res(null)));
+const nearest = (p) => PLACES.map((x) => ({ ...x, away: metres(p, x) })).sort((a, b) => a.away - b.away)[0];
+/** The name of a spot. Still works when the map service is down. */
+async function nameSpot(p) {
+  const near = nearest(p);
+  if (near.away < 120) return { ...near, ...p };
+  try { const { place } = await api('GET', `/places/at?lat=${p.lat}&lng=${p.lng}`); if (place?.name) return { name: place.name.slice(0, 90), area: place.area, ...p }; } catch { /* named after the nearest place below */ }
+  return { name: `Near ${near.name}`, area: '', ...p };
+}
+
+/** Full-screen "pick a place": usual places, map search, your location, or a pin on the map. Resolves to a place, or null. */
+function pickPlace(title, start, road) {
+  return new Promise((done) => {
+    let chosen = null, off = null;
+    const body = h('div', { class: 'pickbody' });
+    const d = h('dialog', { class: 'picker', 'aria-label': title, onclose: () => { off?.(); d.remove(); done(chosen); } },
+      h('div', { class: 'row between pickhead' }, h('h2', {}, title), h('button', { class: 'quiet', type: 'button', 'aria-label': 'Close', onclick: () => d.close() }, icon('close'))), body);
+    const choose = (p) => { chosen = { name: p.name, area: p.area || '', lat: p.lat, lng: p.lng }; d.close(); };
+    const item = (p, pic = 'pin') => h('li', {}, h('button', { class: 'place', type: 'button', onclick: () => choose(p) }, icon(pic), h('span', {}, h('b', {}, p.name), h('small', {}, p.area))));
+
+    function list() {
+      off?.(); off = null;
+      const q = h('input', { type: 'search', 'aria-label': 'Search for a place', placeholder: 'Area, road or building', autocomplete: 'off', maxlength: 80, oninput: () => { found = null; draw(); } });
+      const out = h('ul', { class: 'places' }), note = h('p', { class: 'soft', role: 'status' });
+      const go = h('button', { class: 'plain block', type: 'submit' });
+      let found = null;
+      const draw = () => {
+        const text = q.value.trim(), low = text.toLowerCase();
+        const usual = PLACES.filter((p) => !low || `${p.name} ${p.area}`.toLowerCase().includes(low));
+        out.replaceChildren(...usual.map((p) => item(p)), ...(found || []).filter((p) => !usual.some((x) => x.name === p.name)).map((p) => item(p)));
+        go.hidden = text.length < 2 || Boolean(found);
+        go.textContent = `Search the map for “${text}”`;
+        note.textContent = found && !out.children.length ? 'Nothing found. Try a nearby road, or choose the spot on the map.' : '';
+      };
+      body.replaceChildren(h('form', { class: 'stack', onsubmit: act(async () => {
+        const text = q.value.trim();
+        if (text.length < 2) return;
+        found = (await api('GET', `/places?q=${encodeURIComponent(text)}`)).places; draw();
+      }) }, q, h('div', { class: 'grid2' },
+        h('button', { class: 'plain', type: 'button', onclick: act(async () => { const p = await whereAmI(10000); if (!p) throw new Error('We can’t see your location. Allow it for this site, or choose on the map.'); choose(await nameSpot(p)); }) }, icon('here'), 'My location'),
+        h('button', { class: 'plain', type: 'button', onclick: () => pinMode() }, icon('map'), 'Use the map')), go), note, out);
+      draw();
+    }
+    function pinMode() {
+      let m;
+      const el = h('div', { class: 'map', role: 'region', 'aria-label': 'Move the map to your spot' });
+      body.replaceChildren(h('div', { class: 'pinmap' }, el, h('div', { class: 'aim', 'aria-hidden': 'true' })),
+        h('p', { class: 'soft' }, 'Move the map until the pin is on your spot.'),
+        h('div', { class: 'grid2' }, h('button', { class: 'plain', type: 'button', onclick: list }, 'Back to list'),
+          h('button', { type: 'button', onclick: act(async () => { if (!m) return; const c = m.raw.getCenter(); choose(await nameSpot({ lat: c.lat, lng: c.lng })); }) }, 'Use this spot')));
+      import('/map.js?v=6').then(({ fillMap }) => { off = fillMap(el, (t) => {
+        m = t;
+        if (road) { t.road(road.path, spot(road, 'o'), spot(road, 'd')); t.fit(); }
+        if (start) t.raw.setView([start.lat, start.lng], 16, { animate: false });
+      }); }).catch(() => toast('The map didn’t load. Check your internet.', true));
+    }
+    document.body.append(d); d.showModal(); road ? pinMode() : list();
+  });
+}
+/** Looks like a field, opens the place picker. */
+function placeField(label, value, placeholder, change) {
+  const id = newId(), text = h('span', {});
+  const btn = h('button', { id, type: 'button', class: 'placefield', onclick: async () => { const p = await pickPlace(label, self.value); if (p) self.set(p), change?.(p); } }, text);
+  const self = { value: null, btn, set(p) { self.value = p; text.textContent = p ? p.name : placeholder; btn.classList.toggle('none', !p); btn.setAttribute('aria-label', `${label}: ${p ? p.name : placeholder}`); } };
+  self.set(value);
+  self.node = h('div', {}, h('label', { for: id }, label), btn);
+  return self;
+}
+
+// ---------- notifications ----------
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.addEventListener('message', (e) => { if (e.data?.open) { const u = new URL(e.data.open); if (u.origin === location.origin) location.hash = u.hash; } });
+}
+async function pushOn(ask) {
+  const { key } = await api('GET', '/push');
+  if (!key) throw new Error('Notifications aren’t set up on this site yet.');
+  if (ask && await Notification.requestPermission() !== 'granted') throw new Error('Notifications are blocked. Allow them for this site in your browser settings.');
+  const reg = await navigator.serviceWorker.ready;
+  const raw = Uint8Array.from(atob(key.replace(/-/g, '+').replace(/_/g, '/')), (c) => c.charCodeAt(0));
+  const sub = await reg.pushManager.getSubscription() || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: raw });
+  await api('POST', '/push', { sub });
+}
+async function pushOff() {
+  const sub = canPush && await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (sub) { await api('POST', '/push/off', { endpoint: sub.endpoint }); await sub.unsubscribe(); }
+}
+/** Asks once, where it helps. On the profile page it also says when they are on. */
+function notifyCard(why, always) {
+  const box = h('div');
+  const draw = () => {
+    const on = canPush && Notification.permission === 'granted';
+    if (!canPush) { box.replaceChildren(always ? h('div', { class: 'panel' }, h('h3', {}, 'Notifications'), h('p', {}, 'On iPhone, add CampusCruise to your Home Screen first. Then open it from there and turn them on here.')) : ''); return; }
+    if (on && !always) return box.replaceChildren();
+    box.replaceChildren(h('div', { class: 'panel stack' }, h('h3', {}, on ? 'Notifications are on' : 'Notifications'), h('p', {}, why),
+      on ? null : h('button', { class: 'plain', onclick: act(async () => { await pushOn(true); draw(); }, 'Notifications are on') }, icon('bell'), 'Turn on notifications')));
+  };
+  draw();
+  return box;
+}
+
 // ---------- shared pieces ----------
 const STATUS = {
   pending: ['wait', 'Waiting'], accepted: ['ok', 'Confirmed'], rejected: ['bad', 'Declined'], cancelled: ['off', 'Cancelled'],
@@ -142,6 +261,7 @@ function ticket(r, { link = true, fare = r.fare, unit = 'a seat', foot } = {}) {
       r.match ? h('span', { class: 'match' }, `${Math.min(99, r.match)}% match with your classes`) : null,
       h('time', { datetime: d.toISOString() }, clock(d), h('span', {}, day(d))),
       h('ol', { class: 'stops', 'aria-label': 'From and to' }, h('li', {}, r.origin), h('li', {}, r.destination)),
+      r.km == null ? null : h('p', { class: 'by' }, r.walk > 50 ? `${drive(r)}. Passes ${r.walk < 1000 ? `${r.walk} m` : `${(r.walk / 1000).toFixed(1)} km`} from you` : drive(r)),
       h('p', { class: 'by' }, foot || r.driver.id === me.user.id ? 'You’re driving' : `${r.driver.name}, ${rated(r.driver.rating)}`)),
     h('div', { class: 'stub' },
       h('div', {}, h('div', { class: 'fare' }, money(fare)), h('small', {}, unit)),
@@ -160,7 +280,7 @@ function progress(booking, ride) {
 }
 
 // ---------- frame ----------
-const logOut = act(async () => { await api('POST', '/logout'); me = null; location.hash = '#/login'; });
+const logOut = act(async () => { stopSharing(); await pushOff().catch(() => {}); await api('POST', '/logout'); me = null; location.hash = '#/login'; });
 const initials = (name) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 const TITLES = { '': 'Find a ride', ride: 'Ride', chat: 'Your trip', rate: 'Rate the ride', trips: 'My trips', drive: 'Drive', profile: 'Profile', admin: 'Admin', login: 'Log in', register: 'Create an account' };
 function renderChrome() {
@@ -177,7 +297,10 @@ function renderChrome() {
   document.title = title ? `${title} | CampusCruise` : 'CampusCruise';
 }
 
-async function loadMe() { try { me = await api('GET', '/me'); } catch { me = null; } }
+async function loadMe() {
+  try { me = await api('GET', '/me'); } catch { me = null; }
+  if (me && canPush && Notification.permission === 'granted') pushOn(false).catch(() => {});
+}
 const approved = () => me && me.user.status === 'approved';
 const isDriver = () => approved() && me.vehicle && me.vehicle.status === 'approved';
 function waiting() {
@@ -218,11 +341,33 @@ function authPage(reg) {
 }
 
 // ---------- find a ride ----------
-const search = { from: '', to: '', date: '', max_fare: '' }; // kept while you look at a ride and come back
+const search = { from: null, to: null, date: '', max_fare: '' }; // kept while you look at a ride and come back
 async function findPage() {
   if (!approved()) return waiting();
-  const from = h('input', { id: 'from', list: 'places', placeholder: 'Anywhere', autocomplete: 'off', value: search.from });
-  const to = h('input', { id: 'to', list: 'places', placeholder: 'Anywhere', autocomplete: 'off', value: search.to });
+  const from = placeField('From', search.from, 'Where are you?', (p) => { search.from = p; run(); });
+  const to = placeField('To', search.to, 'Where are you going?', (p) => { search.to = p; run(); });
+  let m, rides = [], drawn = 0;
+  const trip = h('p', { class: 'tripfacts', role: 'status' });
+  const map = mapBox((t) => { m = t; drawMap(); }, { label: 'Map of rides' });
+  async function drawMap() {
+    const turnNow = ++drawn, both = search.from && search.to;
+    trip.textContent = '';
+    if (m) {
+      m.clear();
+      for (const r of rides) { const o = spot(r, 'o'), d = spot(r, 'd'); if (!o) continue; if (!both) m.road(r.path, o, d, true); m.tag(both ? search.from && nearestOn(r) : o, money(r.fare), () => { location.hash = `#/ride/${r.id}`; }); }
+      if (search.from) m.pin(search.from, 'start', search.from.name);
+      if (search.to) m.pin(search.to, 'end', search.to.name);
+      m.fit();
+    }
+    if (!both) return;
+    const { road } = await api('GET', '/road?' + new URLSearchParams(points())).catch(() => ({}));
+    if (!road || turnNow !== drawn) return;
+    trip.textContent = `${drive(road)} by bike. Fair fare: around ৳${road.fare}.`;
+    if (m) { m.road(road.path, search.from, search.to); m.fit(); }
+  }
+  // Where a ride passes closest to you, so its tag sits where you'd get on.
+  const nearestOn = (r) => { const line = r.path ? decode(r.path) : [spot(r, 'o')]; return line.reduce((a, b) => (metres(search.from, b) < metres(search.from, a) ? b : a)); };
+  const points = () => ({ ...(search.from && { from_lat: search.from.lat, from_lng: search.from.lng }), ...(search.to && { to_lat: search.to.lat, to_lng: search.to.lng }) });
   const list = h('div', { class: 'tickets' }), rec = h('div'), title = h('h2', { class: 'sub' }, 'Rides leaving soon'), days = h('div', { class: 'chips', role: 'group', 'aria-label': 'Day' });
   const pick = h('input', { type: 'date', 'aria-label': 'Date', value: search.date, onchange: () => { search.date = pick.value; drawDays(); run(); } });
   const fare = h('select', { 'aria-label': 'Highest fare', onchange: () => { search.max_fare = fare.value; run(); } },
@@ -230,14 +375,14 @@ async function findPage() {
   const iso = (n) => toLocalInput(new Date(Date.now() + n * 864e5)).slice(0, 10);
 
   async function run() {
-    Object.assign(search, { from: from.value.trim(), to: to.value.trim() });
     try {
-      const { rides } = await api('GET', '/rides?' + new URLSearchParams(search));
+      ({ rides } = await api('GET', '/rides?' + new URLSearchParams({ from: search.from?.name || '', to: search.to?.name || '', date: search.date, max_fare: search.max_fare, ...points() })));
+      drawMap();
       const filtered = Object.values(search).some(Boolean);
       title.textContent = filtered ? `${plural(rides.length, 'ride')} found` : 'Rides leaving soon';
       list.className = rides.length ? 'tickets' : '';
       list.replaceChildren(...(rides.length ? rides.map((r) => ticket(r)) : [filtered
-        ? empty('No ride fits that yet. Try another day or a nearby place.', h('button', { class: 'plain', onclick: () => { Object.assign(search, { from: '', to: '', date: '', max_fare: '' }); reload(); } }, 'Show all rides'))
+        ? empty('No ride passes there yet. Try another day or a nearby place.', h('button', { class: 'plain', onclick: () => { Object.assign(search, { from: null, to: null, date: '', max_fare: '' }); reload(); } }, 'Show all rides'))
         : empty('No rides posted right now. Got a bike?', h('a', { class: 'btn', href: '#/drive' }, 'Offer a ride'))]));
     } catch (err) { toast(err.message, true); }
   }
@@ -260,33 +405,66 @@ async function findPage() {
     h('section', { class: 'where' },
       h('div', { class: 'wrap' }, h('h1', {}, h('span', {}, 'Where to,'), ` ${me.user.name.split(' ')[0]}?`),
         h('form', { class: 'trip', onsubmit: act(run) },
-          h('div', { class: 'fromto' }, h('div', {}, h('label', { for: 'from' }, 'From'), from), h('div', {}, h('label', { for: 'to' }, 'To'), to),
-            h('button', { class: 'swap', type: 'button', 'aria-label': 'Swap from and to', onclick: () => { [from.value, to.value] = [to.value, from.value]; run(); } }, icon('swap'))),
+          h('div', { class: 'fromto' }, from.node, to.node,
+            h('button', { class: 'swap', type: 'button', 'aria-label': 'Swap from and to', onclick: () => { [search.from, search.to] = [search.to, search.from]; from.set(search.from); to.set(search.to); run(); } }, icon('swap'))),
           days, pick,
           h('div', { class: 'grid2' }, fare, h('button', { type: 'submit' }, 'Find rides')))),
       h('div', { class: 'road' }, pic('/scooter.svg'))),
-    h('div', { class: 'wrap' }, rec, title, list, h('div', { class: 'sub' })));
+    h('div', { class: 'wrap results' }, h('div', { class: 'mapside' }, map, trip), h('div', {}, rec, title, list, h('div', { class: 'sub' }))));
 }
 
 // ---------- one ride ----------
+/** The ride's road with its start, end and pickups. live: also follow the bike. */
+function rideMap(ride, pickups = [], onReady) {
+  const o = spot(ride, 'o'), d = spot(ride, 'd');
+  if (!o) return null; // posted by name only, before the map
+  return mapBox((m) => {
+    const draw = (extra = []) => {
+      m.clear(); m.road(ride.path, o, d); m.pin(o, 'start', ride.origin); m.pin(d, 'end', ride.destination);
+      for (const p of [...pickups, ...extra]) m.pin(p, 'pickup', p.name);
+      m.fit();
+    };
+    draw(); onReady?.(m, draw);
+  }, { label: `Map from ${ride.origin} to ${ride.destination}` });
+}
+const navigate = (p, text) => h('a', { class: 'btn plain', href: `https://www.google.com/maps/dir/?api=1&travelmode=two-wheeler&destination=${p.lat},${p.lng}`, target: '_blank', rel: 'noopener noreferrer' }, icon('map'), text);
+const pickupOf = (b) => (b.p_lat == null ? null : { lat: b.p_lat, lng: b.p_lng, name: `${b.rider.name.split(' ')[0]}: ${b.pickup}` });
+
 async function ridePage(id) {
   const { ride, booking, bookings } = await api('GET', `/rides/${id}`);
   if (ride.driver_id === me.user.id) {
+    resumeSharing([ride]);
+    const seen = JSON.stringify(bookings.map((b) => [b.status, b.pay_status, b.fare]));
+    every(8000, async () => { // a new request came in
+      const now = await api('GET', `/rides/${id}`).catch(() => null);
+      if (now && JSON.stringify(now.bookings.map((b) => [b.status, b.pay_status, b.fare])) !== seen && !document.querySelector('dialog')) reload();
+    });
     return page(back('#/drive', 'Your rides'),
-      h('div', { class: 'cols' }, h('div', { class: 'stack' }, ticket(ride, { link: false }), rideControls(ride)),
-        h('div', { class: 'stack' }, h('h2', {}, 'Who wants to ride'), ...(bookings.length ? bookings.map(bookingRow) : [h('p', { class: 'soft' }, 'No requests yet. You’ll see them here.')]))));
+      h('div', { class: 'cols' }, h('div', { class: 'stack' }, rideMap(ride, bookings.filter((b) => ['pending', 'accepted'].includes(b.status)).map(pickupOf).filter(Boolean)), ticket(ride, { link: false }), rideControls(ride), ['open', 'started'].includes(ride.status) && spot(ride, 'd') ? navigate(spot(ride, 'd'), `Directions to ${ride.destination}`) : null),
+        h('div', { class: 'stack' }, ride.status === 'open' ? notifyCard('We’ll tell you when someone asks for a seat.') : null, h('h2', {}, 'Who wants to ride'), ...(bookings.length ? bookings.map(bookingRow) : [h('p', { class: 'soft' }, 'No requests yet. You’ll see them here.')]))));
   }
   const side = h('div', { class: 'panel stack' });
+  // You start with the place you searched from, if the bike passes it; otherwise the ride's own start.
+  const o = spot(ride, 'o'), line = ride.path ? decode(ride.path) : o ? [o, spot(ride, 'd')] : null;
+  let pickup = !o ? null : search.from && nearRoad(search.from, line).metres <= 1500 ? search.from : { ...o, name: ride.origin }, redraw;
+  const pickName = h('b', {}, pickup?.name);
+  const asking = !(booking && ['pending', 'accepted'].includes(booking.status));
+  const map = rideMap(ride, asking ? [] : [booking].map(pickupOf).filter(Boolean), (m, draw) => { redraw = draw; if (asking && pickup && metres(pickup, o) > 50) draw([pickup]); });
   if (booking && ['pending', 'accepted'].includes(booking.status)) {
     side.append(h('div', { class: 'row between' }, h('h2', {}, 'Your request'), status(booking.status)),
       h('a', { class: 'btn block', href: `#/chat/${booking.id}` }, booking.status === 'accepted' ? 'Open trip' : `Chat with ${ride.driver.name.split(' ')[0]}`));
   } else if (ride.status === 'open' && ride.seats_left > 0) {
     const seats = stepper('Seats', { value: 1, min: 1, max: Math.min(3, ride.seats_left) });
-    side.append(h('h2', {}, 'Ask for a seat'), h('p', {}, `${ride.driver.name.split(' ')[0]} sees your request and says yes or no. You can talk about the fare in chat.`), seats.node,
-      h('button', { class: 'block', onclick: act(async () => { const r = await api('POST', `/rides/${id}/bookings`, { seats: Number(seats.el.value) }); location.hash = `#/chat/${r.booking.id}`; }, 'Request sent') }, 'Send request'));
+    side.append(h('h2', {}, 'Ask for a seat'), h('p', {}, `${ride.driver.name.split(' ')[0]} sees your request and says yes or no. You can talk about the fare in chat.`), pickup ? h('div', { class: 'row between pickrow' }, h('div', {}, h('span', { class: 'soft' }, 'Pick me up at'), pickName), h('button', { class: 'plain', type: 'button', onclick: async () => {
+        const p = await pickPlace('Where should they pick you up?', pickup, ride);
+        if (!p) return;
+        if (nearRoad(p, line).metres > 3000) return toast('That’s too far from this route. Pick a spot closer to the line.', true);
+        pickup = p; pickName.textContent = p.name; redraw?.([p]);
+      } }, 'Change')) : null, seats.node,
+      h('button', { class: 'block', onclick: act(async () => { const r = await api('POST', `/rides/${id}/bookings`, { seats: Number(seats.el.value), ...(pickup && { pickup: pickup.name, p_lat: pickup.lat, p_lng: pickup.lng }) }); location.hash = `#/chat/${r.booking.id}`; }, 'Request sent') }, 'Send request'));
   } else side.append(h('h2', {}, ride.status === 'open' ? 'This ride is full' : 'This ride is closed'), h('a', { class: 'btn plain block', href: '#/' }, 'Find another ride'));
   return page(back('#/', 'All rides'),
-    h('div', { class: 'cols' }, h('div', { class: 'stack' }, ticket(ride, { link: false }),
+    h('div', { class: 'cols' }, h('div', { class: 'stack' }, map, ticket(ride, { link: false }),
       h('div', { class: 'panel stack' }, h('h3', {}, 'About this ride'),
         ride.note ? h('p', {}, ride.note) : null,
         ride.vehicle ? h('p', {}, `Look for a ${ride.vehicle.model}, plate ${ride.vehicle.plate}.`) : null,
@@ -300,10 +478,12 @@ function bookingRow(b) {
   return h('div', { class: 'panel stack' },
     h('div', { class: 'row between' }, h('h3', {}, b.rider.name), status(b.status)),
     h('p', { class: 'soft' }, `${plural(b.seats, 'seat')}, ${money(b.fare)}, ${pay}. Rider: ${rated(b.rider.rating)}`),
+    b.pickup ? h('p', {}, icon('pin'), ` Pick up at ${b.pickup}`) : null,
     h('div', { class: 'row wrapped' },
       b.status === 'pending' ? [h('button', { onclick: change('accept', `${b.rider.name.split(' ')[0]} is in`) }, 'Accept'), h('button', { class: 'plain', onclick: change('reject', 'Request declined') }, 'Decline')] : null,
       b.pay_method === 'cash' && b.pay_status === 'unpaid' && b.status === 'accepted' ? h('button', { onclick: change('cash_received', 'Marked as paid') }, 'I got the cash') : null,
       !['rejected', 'cancelled'].includes(b.status) ? h('a', { class: 'btn plain', href: `#/chat/${b.id}` }, 'Chat') : null,
+      b.status === 'accepted' && b.p_lat != null && ['open', 'started'].includes(b.ride.status) ? navigate({ lat: b.p_lat, lng: b.p_lng }, 'Go to pickup') : null,
       b.ride.status === 'done' && b.status === 'accepted' ? h('a', { class: 'btn plain', href: `#/rate/${b.ride.id}/${b.rider_id}` }, 'Rate rider') : null));
 }
 
@@ -338,14 +518,7 @@ async function tripsPage() {
 
 // ---------- a trip: progress, chat, fare, payment, safety ----------
 async function chatPage(id) {
-  const first = await api('GET', `/bookings/${id}/messages`);
-  const { bookings } = await api('GET', '/my/bookings').catch(() => ({ bookings: [] }));
-  let bk = bookings.find((b) => b.id === Number(id));
-  if (!bk) { // the driver is looking at a rider's booking
-    const { rides } = await api('GET', '/my/rides');
-    for (const r of rides) bk = r.bookings.find((b) => b.id === Number(id)) || bk;
-  }
-  if (!bk) throw new Error('We couldn’t find that trip.');
+  const [first, { booking: bk, phone }] = await Promise.all([api('GET', `/bookings/${id}/messages`), api('GET', `/bookings/${id}`)]);
   const ride = bk.ride, isRider = bk.rider_id === me.user.id;
   const other = (isRider ? ride.driver : bk.rider).name, closed = ['rejected', 'cancelled'].includes(bk.status);
 
@@ -366,12 +539,12 @@ async function chatPage(id) {
   };
   const refresh = async () => render(await api('GET', `/bookings/${id}/messages`));
   render(first);
+  if (!isRider) resumeSharing([ride]);
   const stage = `${bk.status}|${ride.status}|${bk.pay_status}`;
   every(4000, () => refresh().catch(() => {}));
   every(8000, async () => { // the other side accepted, started or finished: redraw the page, unless you're typing
-    const { ride: r, booking, bookings: all } = await api('GET', `/rides/${ride.id}`).catch(() => ({}));
-    const b = booking || all?.find((x) => x.id === Number(id));
-    if (b && `${b.status}|${r.status}|${b.pay_status}` !== stage && !text.value && !document.querySelector('dialog')) reload();
+    const { booking: b } = await api('GET', `/bookings/${id}`).catch(() => ({}));
+    if (b && `${b.status}|${b.ride.status}|${b.pay_status}` !== stage && !text.value && !document.querySelector('dialog')) reload();
   });
 
   const text = h('input', { 'aria-label': 'Message', placeholder: `Message ${other.split(' ')[0]}`, maxlength: 500, autocomplete: 'off' });
@@ -388,14 +561,15 @@ async function chatPage(id) {
     h('div', { class: 'cols tripcols' },
       h('div', { class: 'stack' },
         closed ? h('div', { class: 'panel' }, h('h2', {}, bk.status === 'rejected' ? `${ride.driver.name.split(' ')[0]} couldn’t take you` : 'This trip was cancelled'), isRider ? h('p', {}, h('a', { href: '#/' }, 'Find another ride')) : null)
-          : progress(bk, ride),
+          : [progress(bk, ride), liveMap(bk, isRider)],
         card),
-      h('div', { class: 'panel stack' }, h('h2', {}, `Chat with ${other.split(' ')[0]}`), list,
+      h('div', { class: 'panel stack' }, h('div', { class: 'row between' }, h('h2', {}, `Chat with ${other.split(' ')[0]}`), phone ? h('a', { class: 'btn plain', href: `tel:${phone}` }, icon('call'), 'Call') : null), list,
         closed ? h('p', { class: 'soft' }, 'This chat is closed.') : [
           h('form', { class: 'compose', onsubmit: act(async () => { const v = text.value.trim(); if (!v) return; await say(v); text.value = ''; }) }, text, h('button', { type: 'submit', 'aria-label': 'Send' }, icon('send'))),
           bk.pay_status === 'paid' ? null : h('button', { class: 'plain block', onclick: offerSheet }, 'Offer a different fare')]),
       h('div', { class: 'stack' },
-        bk.status === 'accepted' ? [isRider ? paymentCard(bk) : null, trackCard(ride), sosCard(ride)] : null,
+        bk.status === 'accepted' ? [isRider ? paymentCard(bk) : rideControls(ride), ride.status === 'done' ? null : sosCard(ride)] : null,
+        closed || ride.status === 'done' ? null : notifyCard(`We’ll tell you when ${other.split(' ')[0]} replies or the ride starts.`),
         isRider && bk.status === 'pending' ? cancel('Cancel your request?', 'Cancel request') : null,
         isRider && bk.status === 'accepted' && ride.status === 'open' ? cancel('Cancel your seat?', 'Cancel my seat') : null)));
 }
@@ -410,23 +584,46 @@ function paymentCard(bk) {
 }
 
 const mapLink = (lat, lng, text) => h('a', { class: 'btn plain', href: `https://www.openstreetmap.org/?mlat=${lat}&mlon=${lng}#map=17/${lat}/${lng}`, target: '_blank', rel: 'noopener noreferrer' }, icon('pin'), text);
-function trackCard(ride) {
-  const out = h('div', { class: 'stack' });
-  const poll = async () => {
-    const { status: s, location: loc } = await api('GET', `/rides/${ride.id}/location`);
-    if (loc && s === 'started') out.replaceChildren(h('p', {}, `Seen at ${when(loc.updated_at)}.`), mapLink(loc.lat, loc.lng, 'Open map'));
-    else out.replaceChildren(h('p', { class: 'soft' }, s === 'started' ? 'Waiting for the driver to share their location.' : s === 'done' ? 'The ride is over, so location is off.' : 'You can follow the bike here once the ride starts.'));
+/** The trip on the map. Once the ride starts, the bike moves along it and we say how long it needs. */
+function liveMap(bk, isRider) {
+  const ride = bk.ride, o = spot(ride, 'o'), d = spot(ride, 'd'), pick = pickupOf(bk);
+  const say = h('p', { class: 'tripfacts', role: 'status' }), line = ride.path ? decode(ride.path) : o ? [o, d] : null;
+  let m, bike, loc;
+  const box = o && rideMap(ride, [pick].filter(Boolean), (map) => { m = map; place(); });
+  const place = () => {
+    if (!m || !loc) return;
+    if (bike) bike.setLatLng([loc.lat, loc.lng]);
+    else { bike = m.pin(loc, 'bike', isRider ? 'The bike' : 'You'); m.fit(); }
+    if (!m.raw.getBounds().contains([loc.lat, loc.lng])) m.raw.panTo([loc.lat, loc.lng]);
   };
-  poll().catch(() => {}); every(5000, () => poll().catch(() => {}));
-  return h('div', { class: 'panel stack' }, h('h3', {}, 'Where’s the bike?'), out);
+  const minutes = (away) => { const n = Math.round(away / 1000 / 22 * 60); return n < 1 ? 'less than a minute' : plural(n, 'minute'); };
+  const talk = (s) => {
+    if (s === 'done') return 'You’ve arrived.';
+    if (s !== 'started') return `${drive(ride)}${o ? '. ' : ''}${bk.status === 'accepted' ? 'You can follow the bike here once the ride starts.' : ''}`;
+    if (!loc) return isRider ? 'The ride has started. Waiting for the bike’s location.' : 'The ride has started. Share your location so your rider can see you.';
+    const old = Math.round((Date.now() - parse(loc.updated_at)) / 60000);
+    if (old >= 2) return `The bike was last seen here ${plural(old, 'minute')} ago.`;
+    if (!line) return `Seen at ${when(loc.updated_at)}.`;
+    const at = nearRoad(loc, line), stop = pick && nearRoad(pick, line);
+    if (stop && at.at < stop.at && metres(loc, pick) > 80) return `The bike reaches your pickup in ${minutes(at.metres + along(line, at.at, stop.at) + stop.metres)}.`.replace('your', isRider ? 'your' : 'the');
+    return `${minutes(at.metres + along(line, at.at))} to ${ride.destination}.`.replace(/^l/, 'L');
+  };
+  const poll = async () => {
+    const r = await api('GET', `/rides/${ride.id}/location`);
+    loc = r.location || loc; if (r.status === 'done') loc = null;
+    say.textContent = talk(r.status); place();
+  };
+  say.textContent = talk(ride.status);
+  if (bk.status === 'accepted' && ['open', 'started'].includes(ride.status)) { poll().catch(() => {}); every(5000, () => poll().catch(() => {})); }
+  const link = () => (loc ? mapLink(loc.lat, loc.lng, 'Open map') : null);
+  return h('div', { class: 'mapside' }, box, say, !isRider && pick && bk.status === 'accepted' && ride.status !== 'done' ? navigate(pick, 'Go to pickup') : !box ? link() : null);
 }
 
-const whereAmI = (ms) => new Promise((res) => (navigator.geolocation ? navigator.geolocation.getCurrentPosition((p) => res(p.coords), () => res(null), { timeout: ms }) : res(null)));
 function sosCard(ride) {
   return h('div', { class: 'panel sos stack' }, h('h3', {}, 'Feeling unsafe?'), h('p', {}, 'In danger right now? Call 999 first. This sends the admins your name and location.'),
     h('button', { class: 'block danger', onclick: () => confirmSheet('Send an SOS?', 'The CampusCruise admins get your name, this ride and your location.', 'Send SOS now', async () => {
       const pos = await whereAmI(4000);
-      await api('POST', '/sos', { ride_id: ride.id, lat: pos?.latitude, lng: pos?.longitude, message: 'SOS from ride' });
+      await api('POST', '/sos', { ride_id: ride.id, lat: pos?.lat, lng: pos?.lng, message: 'SOS from ride' });
     }, 'SOS sent. In danger? Call 999.') }, 'Send SOS'));
 }
 
@@ -448,7 +645,17 @@ async function ratePage(rideId, toId) {
 
 // ---------- driving ----------
 let sharing = null; // { rideId, watch }, kept while you move between pages
-function stopSharing() { if (sharing) navigator.geolocation.clearWatch(sharing.watch); sharing = null; }
+function stopSharing() { if (sharing) { navigator.geolocation.clearWatch(sharing.watch); sharing.lock?.release().catch(() => {}); } sharing = null; }
+// Phones stop sending location when the screen turns off, so it stays on during a ride.
+async function keepAwake() { const now = sharing; try { const lock = await navigator.wakeLock?.request('screen'); if (now && now === sharing) now.lock = lock; else lock?.release(); } catch { /* not allowed on this device */ } }
+document.addEventListener('visibilitychange', () => { if (sharing && document.visibilityState === 'visible') keepAwake(); });
+// After a refresh, carries on sharing for a ride that is under way.
+async function resumeSharing(rides) {
+  const r = rides.find((x) => x.status === 'started' && x.driver_id === me.user.id);
+  if (!r || sharing || sessionStorage.getItem('quiet') === String(r.id)) return;
+  const p = await navigator.permissions?.query({ name: 'geolocation' }).catch(() => null);
+  if (p?.state === 'granted' && !sharing) { startSharing(r.id); reload(); }
+}
 function startSharing(rideId) {
   if (!navigator.geolocation) throw new Error('This device can’t share its location.');
   stopSharing();
@@ -458,33 +665,52 @@ function startSharing(rideId) {
     last = Date.now();
     api('POST', `/rides/${rideId}/location`, { lat: p.coords.latitude, lng: p.coords.longitude }).catch(() => {});
   }, () => { stopSharing(); toast('Allow location for this site, then try again.', true); reload(); }, { enableHighAccuracy: true }) };
+  keepAwake();
 }
 
 function rideControls(r) {
-  const set = (action) => async () => { await api('PATCH', `/rides/${r.id}`, { action }); if (action === 'finish') stopSharing(); await reload(); };
+  const set = (action) => async () => { await api('PATCH', `/rides/${r.id}`, { action }); if (action === 'finish') stopSharing(); if (action === 'start') try { startSharing(r.id); } catch { /* no GPS: the ride still runs */ } await reload(); };
   const onAir = sharing?.rideId === r.id;
-  if (r.status === 'open') return h('div', { class: 'row wrapped' }, h('button', { onclick: act(set('start'), 'Ride started. Drive safe!') }, 'Start ride'),
+  if (r.status === 'open') return h('div', { class: 'row wrapped' }, h('button', { onclick: act(set('start'), 'Ride started. Your rider can see you on the map.') }, 'Start ride'),
     h('button', { class: 'quiet', onclick: () => confirmSheet('Cancel this ride?', 'Everyone who asked for a seat will see it’s cancelled.', 'Cancel ride', set('cancel'), 'Ride cancelled') }, 'Cancel ride'));
   if (r.status === 'started') return h('div', { class: 'row wrapped' }, h('button', { onclick: act(set('finish'), 'Ride finished') }, 'We’ve arrived'),
-    h('button', { class: 'plain', onclick: act(async () => { if (onAir) stopSharing(); else startSharing(r.id); await reload(); }, onAir ? 'Location is off' : 'Sharing your location. Keep this app open.') }, icon('pin'), onAir ? 'Stop sharing location' : 'Share my location'));
+    h('button', { class: 'plain', onclick: act(async () => { if (onAir) { stopSharing(); sessionStorage.setItem('quiet', r.id); } else { sessionStorage.removeItem('quiet'); startSharing(r.id); } await reload(); }, onAir ? 'Location is off' : 'Sharing your location. Keep this app open.') }, icon('pin'), onAir ? 'Stop sharing location' : 'Share my location'));
   return null;
 }
 
 function offerRide() {
-  const from = field('From', { list: 'places', required: true, autocomplete: 'off', placeholder: 'e.g. Aftabnagar' }), to = field('To', { list: 'places', required: true, autocomplete: 'off', value: 'UIU Campus' });
+  const facts = h('p', { class: 'tripfacts', role: 'status' }, 'Pick both places to see the road and a fair fare.');
+  let m, road, touched = false;
+  const look = async () => {
+    const a = from.value, b = to.value;
+    if (!a || !b) return;
+    facts.textContent = 'Finding the road…';
+    try {
+      ({ road } = await api('GET', `/road?from_lat=${a.lat}&from_lng=${a.lng}&to_lat=${b.lat}&to_lng=${b.lng}`));
+      if (a !== from.value || b !== to.value) return;
+      facts.textContent = `${drive(road)}. Fair fare: around ৳${road.fare}.`;
+      if (!touched) fare.el.value = road.fare;
+      paint();
+    } catch (e) { facts.textContent = e.message; }
+  };
+  const paint = () => { if (m && road) { m.clear(); m.road(road.path, from.value, to.value); m.pin(from.value, 'start', from.value.name); m.pin(to.value, 'end', to.value.name); m.fit(24); } };
+  const from = placeField('From', null, 'Choose a place', look), to = placeField('To', PLACES[0], 'Choose a place', look);
   const time = field('Leaving at', { type: 'datetime-local', required: true, min: toLocalInput(new Date()), value: toLocalInput(new Date(Math.ceil((Date.now() + 36e5) / 9e5) * 9e5)) });
   const seats = stepper('Seats', { value: 1, min: 1, max: 3 }), fare = stepper('Fare per seat (৳)', { value: 50, step: 5 });
+  fare.node.addEventListener('click', () => { touched = true; }); fare.el.addEventListener('input', () => { touched = true; });
   const note = field('Note for riders (optional)', { placeholder: 'Main gate, spare helmet', maxlength: 200 });
   const d = sheet('Offer a ride', h('form', { class: 'stack', onsubmit: act(async () => {
-    await api('POST', '/rides', { origin: from.el.value, destination: to.el.value, depart_at: new Date(time.el.value).toISOString(), seats: Number(seats.el.value), fare: Number(fare.el.value), note: note.el.value });
+    if (!from.value) throw new Error('Choose where you’re leaving from.');
+    await api('POST', '/rides', { origin: from.value.name, destination: to.value.name, o_lat: from.value.lat, o_lng: from.value.lng, d_lat: to.value.lat, d_lng: to.value.lng, depart_at: new Date(time.el.value).toISOString(), seats: Number(seats.el.value), fare: Number(fare.el.value), note: note.el.value });
     d.close(); await reload();
-  }, 'Ride posted') }, from.node, to.node, time.node, h('div', { class: 'grid2' }, seats.node, fare.node), note.node, h('button', { class: 'block', type: 'submit' }, 'Post ride')));
+  }, 'Ride posted') }, from.node, to.node, mapBox((t) => { m = t; paint(); }, { cls: 'small', label: 'The road' }), facts, time.node, h('div', { class: 'grid2' }, seats.node, fare.node), note.node, h('button', { class: 'block', type: 'submit' }, 'Post ride')));
 }
 
 async function drivePage() {
   if (!approved()) return waiting();
   if (!isDriver()) return driverApply();
   const { rides } = await api('GET', '/my/rides');
+  resumeSharing(rides);
   const row = (r) => {
     const n = r.bookings.filter((b) => b.status === 'pending').length;
     return h('div', {}, ticket(r, { foot: r.status === 'open' ? (n ? `${plural(n, 'new request')}` : 'No new requests') : STATUS[r.status][1] }),
@@ -533,6 +759,7 @@ function profilePage() {
       approved() ? h('div', { class: 'panel stack' }, h('h2', {}, 'Class times'), h('p', {}, 'Add when and where you travel. We’ll pick out rides that fit.'), rows,
         h('div', { class: 'row wrapped' }, h('button', { class: 'plain', type: 'button', onclick: () => addRow() }, icon('plus'), 'Add a class'),
           h('button', { type: 'button', onclick: act(async () => { await api('PUT', '/routines', { routines: [...rows.children].map((r) => r.read()).filter((r) => r.place.trim()) }); await loadMe(); }, 'Class times saved') }, 'Save class times'))) : null,
+      notifyCard('New requests, replies, and when your ride starts.', true),
       approved() && !isDriver() ? h('a', { class: 'btn plain block', href: '#/drive' }, 'Become a driver') : null,
       h('button', { class: 'quiet', onclick: logOut }, 'Log out'))));
 }
