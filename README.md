@@ -35,7 +35,7 @@ Commuting to campus is expensive, slow and sometimes unsafe. Commercial apps suc
 
 ## The working app
 
-The prototype is now a real full-stack app: a mobile-first web app (installable as a PWA) backed by a REST API and a SQLite database, with **zero npm dependencies** (Node 22+ only).
+The prototype is now a real full-stack app: a mobile-first web app (installable as a PWA) backed by a REST API and a PostgreSQL database.
 
 <p>
   <img src="docs/screenshots/login.png" width="200" alt="Log in">
@@ -59,23 +59,31 @@ Fonts: [Jost](https://github.com/indestructible-type/Jost) in the app and Molle 
 ### Run it
 
 ```bash
-node -v                # needs 22.5 or newer
-npm run seed           # optional demo data (students, a driver, rides)
+npm install            # needs Node 22 or newer
+npm run seed           # optional demo data (students, two drivers, rides)
 ADMIN_PASSWORD=choose-one npm start
 # open http://localhost:3000
 ```
 
-Demo logins after `npm run seed` (password `password123`): `arif@bscse.uiu.ac.bd` (rider), `rahat@bscse.uiu.ac.bd` (driver). Admin: `admin@uiu.ac.bd` with the `ADMIN_PASSWORD` you set (a random one is printed on first start if you don't).
+There is no database to install: on your own computer the app runs [PGlite](https://pglite.dev), a full Postgres inside Node. Online it uses the Postgres behind `DATABASE_URL`.
+
+Demo logins after `npm run seed` (password `password123`): `demo.rider@bscse.uiu.ac.bd` (rider), `demo.driver@bscse.uiu.ac.bd` (driver). Admin: `admin@uiu.ac.bd` with the `ADMIN_PASSWORD` you set (a random one is printed on first start if you don't).
 
 | Variable | Purpose | Default |
 |---|---|---|
 | `PORT` | HTTP port | `3000` |
-| `DATA_DIR` | database and session secret | `./data` |
+| `DATABASE_URL` | online Postgres database | none: PGlite in `DATA_DIR` |
+| `DATA_DIR` | local database and session secret | `./data` |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | first admin account | `admin@uiu.ac.bd` / random |
 | `ALLOWED_EMAIL_DOMAIN` | who may register | `uiu.ac.bd` |
 | `SESSION_SECRET` | cookie signing key | generated into `DATA_DIR` |
+| `DEMO` | `1` lets visitors look around as a made-up rider or driver | off |
 
-`npm test` runs 11 API tests (auth, permissions, seat limits, negotiation, payments, ratings, matching, admin).
+### Put it online
+
+The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index.js` for every `/api` request. Connect a Postgres database (Neon has a free plan in Vercel's Storage tab), then set `SESSION_SECRET` and `ADMIN_PASSWORD`. The tables are created on the first visit.
+
+`npm test` runs 13 API tests (auth, permissions, seat limits, two requests for the last seat at once, negotiation, payments, ratings, matching, admin).
 
 ### What is implemented vs. the SRS
 
@@ -96,7 +104,7 @@ Demo logins after `npm run seed` (password `password123`): `arif@bscse.uiu.ac.bd
 
 ### Architecture
 
-`public/` is a vanilla-JS single-page app (hash routing, strict CSP, no inline scripts). `server/` is a plain Node HTTP server: `app.js` (routes and rules), `db.js` (SQLite schema via `node:sqlite`), `auth.js` (scrypt password hashing, HMAC-signed session cookies, rate limiting). Notable safeguards: parameterised SQL everywhere, transactions for seat allocation, HttpOnly/SameSite cookies, login and sign-up rate limits, banned users cut off immediately.
+`public/` is a vanilla-JS single-page app (hash routing, strict CSP, no inline scripts). `server/` is a plain Node HTTP server: `app.js` (routes and rules), `db.js` (Postgres tables and views), `auth.js` (scrypt password hashing, HMAC-signed session cookies), `demo.js` (made-up students and rides). Notable safeguards: parameterised SQL everywhere, transactions for seat allocation, HttpOnly/SameSite cookies, login and sign-up rate limits, banned users cut off immediately.
 
 ## Documentation
 

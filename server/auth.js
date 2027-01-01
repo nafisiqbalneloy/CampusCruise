@@ -41,15 +41,3 @@ export function parseCookies(header = '') {
   }
   return out;
 }
-
-/** Tiny fixed-window rate limiter keyed by string. */
-export function makeLimiter(max, windowMs) {
-  const hits = new Map();
-  return key => {
-    const now = Date.now();
-    const rec = hits.get(key);
-    if (!rec || now > rec.reset) { hits.set(key, { n: 1, reset: now + windowMs }); return true; }
-    rec.n += 1;
-    return rec.n <= max;
-  };
-}

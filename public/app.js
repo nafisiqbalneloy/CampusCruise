@@ -202,6 +202,9 @@ function authPage(reg) {
     await loadMe();
     location.hash = me.user.role === 'admin' ? '#/admin' : '#/';
   });
+  const demo = h('div', { class: 'stack' });
+  const look = (as, text) => h('button', { class: 'plain', type: 'button', onclick: act(async () => { await api('POST', '/demo', { as }); await loadMe(); location.hash = '#/'; }) }, text);
+  if (!reg) api('GET', '/demo').then(({ on }) => { if (on) demo.append(h('p', { class: 'sub' }, 'Just looking? Try it with a made-up student.'), h('div', { class: 'grid2' }, look('rider', 'Try as rider'), look('driver', 'Try as driver'))); }).catch(() => {});
   return h('div', { class: 'door' },
     h('div', { class: 'sign' }, pic('/logo.svg', 'CampusCruise'), h('p', {}, 'Share a bike to campus with verified UIU students.')),
     h('div', { class: 'road' }),
@@ -209,7 +212,7 @@ function authPage(reg) {
       h('h1', {}, reg ? 'Create your account' : 'Log in'),
       ...(reg ? [f.name, f.email, f.sid, f.phone, f.pw] : [f.email, f.pw]).map((x) => x.node),
       h('button', { class: 'block', type: 'submit' }, reg ? 'Create account' : 'Log in'),
-      h('p', {}, reg ? 'Already have an account? ' : 'New here? ', h('a', { href: reg ? '#/login' : '#/register' }, reg ? 'Log in' : 'Create an account')))));
+      h('p', {}, reg ? 'Already have an account? ' : 'New here? ', h('a', { href: reg ? '#/login' : '#/register' }, reg ? 'Log in' : 'Create an account')), demo)));
 }
 
 // ---------- find a ride ----------

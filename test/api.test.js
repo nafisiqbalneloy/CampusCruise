@@ -7,9 +7,9 @@ import { createApp, ensureAdmin } from '../server/app.js';
 
 const publicDir = join(dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
-async function boot() {
-  const { handler, db } = createApp({ publicDir, secret: 'test-secret' });
-  ensureAdmin(db, { email: 'admin@uiu.ac.bd', password: 'adminpass1' });
+async function boot(options = {}) {
+  const { handler, db } = await createApp({ publicDir, secret: 'test-secret', ...options });
+  await ensureAdmin(db, { email: 'admin@uiu.ac.bd', password: 'adminpass1' });
   const server = createServer(handler);
   await new Promise(r => server.listen(0, r));
   const base = `http://127.0.0.1:${server.address().port}`;
@@ -71,7 +71,7 @@ test('registration only accepts official UIU emails and starts as pending', asyn
   assert.equal((await c.post('/api/register', student(1))).status, 409);
   const rides = await c.get('/api/rides');
   assert.equal(rides.status, 403, 'pending users cannot use ride features');
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('login rejects wrong passwords and anonymous users get 401', async () => {
@@ -81,14 +81,14 @@ test('login rejects wrong passwords and anonymous users get 401', async () => {
   assert.equal((await c.post('/api/login', { email: 'admin@uiu.ac.bd', password: 'nope' })).status, 401);
   assert.equal((await c.post('/api/login', { email: 'admin@uiu.ac.bd', password: 'adminpass1' })).status, 200);
   assert.equal((await c.get('/api/me')).data.user.role, 'admin');
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('forged or tampered session cookies are rejected', async () => {
   const ctx = await boot();
   const res = await fetch(ctx.base + '/api/me', { headers: { Cookie: 'cc_session=1.99999999999999.AAAA' } });
   assert.equal(res.status, 401);
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('non-admins cannot reach admin routes; only approved drivers can post rides', async () => {
@@ -96,7 +96,7 @@ test('non-admins cannot reach admin routes; only approved drivers can post rides
   assert.equal((await rider.c.get('/api/admin/stats')).status, 403);
   const r = await rider.c.post('/api/rides', { origin: 'A', destination: 'B', depart_at: inAnHour(), seats: 2, fare: 50 });
   assert.equal(r.status, 403);
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('full ride lifecycle: post, search, book, accept, negotiate, pay, track, finish, rate', async () => {
@@ -159,7 +159,7 @@ test('full ride lifecycle: post, search, book, accept, negotiate, pay, track, fi
   assert.equal((await rider.c.post(`/api/rides/${rideId}/ratings`, { to_id: driver.id, stars: 4 })).status, 409);
   assert.equal((await driver.c.post(`/api/rides/${rideId}/ratings`, { to_id: rider.id, stars: 4 })).status, 201);
 
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('seats cannot be oversold and cash payments need driver confirmation', async () => {
@@ -179,7 +179,7 @@ test('seats cannot be oversold and cash payments need driver confirmation', asyn
   await driver.c.patch(`/api/bookings/${b1}`, { action: 'cash_received' });
   mine = (await rider.c.get('/api/my/bookings')).data.bookings[0];
   assert.equal(mine.pay_status, 'paid');
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('cancelling a ride cancels its bookings; strangers cannot read someone else\'s chat', async () => {
@@ -191,25 +191,26 @@ test('cancelling a ride cancels its bookings; strangers cannot read someone else
   assert.equal((await stranger.c.get(`/api/bookings/${bid}/messages`)).status, 403);
   assert.equal((await driver.c.patch(`/api/rides/${rideId}`, { action: 'cancel' })).status, 200);
   assert.equal((await rider.c.get('/api/my/bookings')).data.bookings[0].status, 'cancelled');
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('smart matching recommends rides that fit the saved class routine', async () => {
   const { ctx, driver, rider } = await setup();
   const when = new Date(Date.now() + 2 * 3600e3);
-  const hh = String(when.getUTCHours()).padStart(2, '0');
-  const mm = String(when.getUTCMinutes()).padStart(2, '0');
+  const dhaka = new Date(when.getTime() + 6 * 3600e3); // class times are saved in Dhaka time
+  const hh = String(dhaka.getUTCHours()).padStart(2, '0');
+  const mm = String(dhaka.getUTCMinutes()).padStart(2, '0');
   await driver.c.post('/api/rides', { origin: 'Mirpur', destination: 'UIU Campus', depart_at: when.toISOString(), seats: 2, fare: 70 });
   await driver.c.post('/api/rides', { origin: 'Sylhet', destination: 'Chittagong', depart_at: when.toISOString(), seats: 2, fare: 900 });
   assert.equal((await rider.c.get('/api/rides/recommended')).data.rides.length, 0);
-  const saved = await rider.c.put('/api/routines', { routines: [{ weekday: when.getUTCDay(), time: `${hh}:${mm}`, place: 'UIU' }] });
+  const saved = await rider.c.put('/api/routines', { routines: [{ weekday: dhaka.getUTCDay(), time: `${hh}:${mm}`, place: 'UIU' }] });
   assert.equal(saved.status, 200);
   const rec = (await rider.c.get('/api/rides/recommended')).data.rides;
   assert.equal(rec.length, 1);
   assert.equal(rec[0].destination, 'UIU Campus');
   assert.ok(rec[0].match >= 60);
   assert.equal((await rider.c.put('/api/routines', { routines: [{ weekday: 1, time: '9am', place: 'UIU' }] })).status, 400);
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('complaints and SOS reach the admin dashboard', async () => {
@@ -223,7 +224,7 @@ test('complaints and SOS reach the admin dashboard', async () => {
   const list = (await admin.get('/api/admin/complaints')).data.complaints;
   await admin.patch(`/api/admin/complaints/${list[0].id}`);
   assert.equal((await admin.get('/api/admin/stats')).data.open_complaints, 0);
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('banned students lose access immediately', async () => {
@@ -231,7 +232,7 @@ test('banned students lose access immediately', async () => {
   assert.equal((await rider.c.get('/api/rides')).status, 200);
   await admin.patch(`/api/admin/users/${rider.id}`, { status: 'banned' });
   assert.equal((await rider.c.get('/api/rides')).status, 401);
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
 });
 
 test('static files are served with a strict CSP and path traversal is blocked', async () => {
@@ -241,5 +242,36 @@ test('static files are served with a strict CSP and path traversal is blocked', 
   assert.match(res.headers.get('content-security-policy'), /script-src 'self'/);
   assert.equal((await fetch(ctx.base + '/..%2fserver%2fapp.js')).status, 404);
   assert.equal((await fetch(ctx.base + '/nope.html')).status, 404);
-  ctx.server.closeAllConnections(); ctx.server.close();
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
+});
+
+test('two requests accepted at the same moment cannot share the last seat', async () => {
+  const { ctx, admin, driver, rider } = await setup();
+  const third = await signedInStudent(ctx, 3);
+  await approve(admin, third.id);
+  const rideId = (await driver.c.post('/api/rides', { origin: 'Badda', destination: 'UIU Campus', depart_at: inAnHour(), seats: 1, fare: 40 })).data.ride.id;
+  const ids = [];
+  for (const p of [rider, third]) ids.push((await p.c.post(`/api/rides/${rideId}/bookings`, { seats: 1 })).data.booking.id);
+  const results = await Promise.all(ids.map(id => driver.c.patch(`/api/bookings/${id}`, { action: 'accept' })));
+  assert.deepEqual(results.map(r => r.status).sort(), [200, 400]);
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
+});
+
+test('wrong passwords are limited, and the demo opens only when it is switched on', async () => {
+  const ctx = await boot();
+  const c = ctx.client();
+  for (let i = 0; i < 10; i++) assert.equal((await c.post('/api/login', { email: 'admin@uiu.ac.bd', password: 'nope' })).status, 401);
+  assert.equal((await c.post('/api/login', { email: 'admin@uiu.ac.bd', password: 'adminpass1' })).status, 429);
+  assert.equal((await c.post('/api/demo', { as: 'rider' })).status, 404);
+  ctx.server.closeAllConnections(); ctx.server.close(); await ctx.db.close();
+
+  const open = await boot({ demo: true });
+  const rider = open.client(), driver = open.client();
+  assert.equal((await rider.post('/api/demo', { as: 'rider' })).status, 200);
+  assert.ok((await rider.get('/api/rides')).data.rides.length >= 3);
+  assert.equal((await driver.post('/api/demo', { as: 'driver' })).status, 200);
+  assert.ok((await driver.get('/api/my/rides')).data.rides.length >= 1);
+  assert.equal((await driver.get('/api/admin/stats')).status, 403);
+  assert.equal((await rider.get('/api/rides/99999999999999')).status, 404);
+  open.server.closeAllConnections(); open.server.close(); await open.db.close();
 });
