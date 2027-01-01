@@ -21,9 +21,13 @@ Drivers get their own dashboard with seat requests, rides and earnings. They can
 
 Only students can join. An admin checks every student ID, and every driver's licence number.
 
-| For riders | | For drivers | |
-|---|---|---|---|
-| <img src="docs/screenshots/find-a-ride.jpg" alt="Search for a ride on the map"> | <img src="docs/screenshots/trip.jpg" alt="Follow the trip and chat"> | <img src="docs/screenshots/driver.jpg" alt="The driver's dashboard with seat requests and today's money"> | <img src="docs/screenshots/earnings.jpg" alt="What the driver earned in the last 7 days"> |
+<p align="center">
+  <img src="docs/screenshots/find-a-ride.jpg" width="24%" alt="Rider: search for a ride on the map">
+  <img src="docs/screenshots/trip.jpg" width="24%" alt="Rider: follow the trip and chat">
+  <img src="docs/screenshots/driver.jpg" width="24%" alt="Driver: seat requests and today’s money">
+  <img src="docs/screenshots/earnings.jpg" width="24%" alt="Driver: earnings in the last 7 days">
+  <br>The first two are what riders see. The last two are for drivers.
+</p>
 
 ## Tech stack
 
