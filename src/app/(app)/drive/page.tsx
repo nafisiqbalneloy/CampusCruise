@@ -13,7 +13,7 @@ import { first, money, plural } from '@/lib/format';
 export default function DrivePage() { return <Drivers><Dashboard /></Drivers>; }
 
 const Figure = ({ name, children }: { name: string; children: ReactNode }) => (
-  <div className="border-t-2 border-white/20 pt-2.5"><dt className="text-white/85">{name}</dt><dd className="text-[1.45rem]/[1.2] font-bold">{children}</dd></div>
+  <div className="border-t-2 border-navy/20 pt-2.5"><dt>{name}</dt><dd className="text-[1.45rem]/[1.2] font-bold">{children}</dd></div>
 );
 
 function Dashboard() {
@@ -24,7 +24,7 @@ function Dashboard() {
     const live = rides.filter((r) => r.status === 'open' || r.status === 'started').reverse().sort((a, b) => Number(b.status === 'started') - Number(a.status === 'started'));
     const asking = live.filter((r) => r.status === 'open').flatMap((ride) => ride.bookings.filter((b) => b.status === 'pending').map((b) => ({ b, ride }))), [next, ...later] = live;
     return <>
-      <section className="bg-navy text-white">
+      <section className="bg-sky">
         <div className="wrap grid gap-5 pt-4 pb-6 desk:grid-cols-[1fr_1.35fr] desk:items-end desk:gap-12 desk:pt-8 desk:pb-8">
           <div><h1>{asking.length ? `${plural(asking.length, 'student')} ${asking.length === 1 ? 'wants' : 'want'} a seat` : `Ready to ride, ${first(user.name)}?`}</h1><div className="mt-4"><OfferButton /></div></div>
           <dl className="grid grid-cols-2 gap-x-5 gap-y-3.5 desk:grid-cols-4 desk:gap-x-4">
@@ -34,6 +34,7 @@ function Dashboard() {
             <Figure name="Your rating">{rating.n ? `${rating.avg} ★` : 'None yet'}</Figure>
           </dl>
         </div>
+        <div className="road h-[1.1rem]" />
       </section>
       <div className="wrap pt-6 pb-8"><Columns>
         <section className="stack"><h2>Seat requests</h2>

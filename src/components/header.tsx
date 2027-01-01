@@ -11,8 +11,8 @@ const TABS = {
   drive: [['/drive', 'drive', 'Dashboard'], ['/drive/rides', 'trips', 'Rides'], ['/drive/earnings', 'earn', 'Earnings'], ['/profile', 'profile', 'Profile']],
 } as const;
 
-export const TopBar = ({ home, dark, children }: { home: string; dark?: boolean; children: ReactNode }) => (
-  <div className="h-[calc(4rem+env(safe-area-inset-top))]"><header className={`bar top-0 pt-[env(safe-area-inset-top)] ${dark ? 'bg-navy text-white' : 'bg-sky'}`}><div className="wrap flex h-16 items-center gap-3 desk:gap-6">
+export const TopBar = ({ home, children }: { home: string; children: ReactNode }) => (
+  <div className="h-[calc(4rem+env(safe-area-inset-top))]"><header className="bar top-0 bg-sky pt-[env(safe-area-inset-top)]"><div className="wrap flex h-16 items-center gap-3 desk:gap-6">
     <Link href={home} aria-label="CampusCruise home"><img src="/lockup.svg" alt="CampusCruise" className="h-[3.1rem] w-auto" /></Link>{children}
   </div></header></div>
 );
@@ -28,19 +28,19 @@ function ModeSwitch() {
   return (
     <fieldset className="ml-auto flex rounded-full bg-white p-1"><legend className="sr-only">Use the app as</legend>
       {([['ride', 'Rider'], ['drive', 'Driver']] as const).map(([m, text]) => (
-        <button key={m} type="button" aria-pressed={mode === m} onClick={() => change(m)} className="min-h-9 rounded-full px-2.5 text-base font-semibold text-navy aria-pressed:bg-red aria-pressed:text-white desk:px-3.5">{text}</button>
+        <button key={m} type="button" aria-pressed={mode === m} onClick={() => change(m)} className="min-h-9 rounded-full px-2.5 text-base font-semibold text-navy aria-pressed:bg-navy aria-pressed:text-white desk:px-3.5">{text}</button>
       ))}
     </fieldset>
   );
 }
 
-/** The same header on every page: logo, menu and you. Sky for riders, navy for drivers. On phones the menu is at the bottom. */
+/** The same header on every page: logo, menu and you. Drivers and riders get their own menu. On phones the menu is at the bottom. */
 export function Header() {
-  const path = usePathname(), { user } = useMe(), { mode, drives } = useMode(), dark = mode === 'drive', tabs = TABS[mode];
+  const path = usePathname(), { user } = useMe(), { mode, drives } = useMode(), tabs = TABS[mode];
   return <>
-    <TopBar home={tabs[0][0]} dark={dark}>
+    <TopBar home={tabs[0][0]}>
       <nav aria-label="Main" className="hidden gap-1.5 desk:flex">
-        {tabs.map(([href, , text]) => <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className={`rounded-[0.6rem] px-3.5 py-2 font-medium ${dark ? 'hover:bg-white/15 aria-[current]:bg-white aria-[current]:text-navy' : 'hover:bg-white/50 aria-[current]:bg-navy aria-[current]:text-white'}`}>{text}</Link>)}
+        {tabs.map(([href, , text]) => <Link key={href} href={href} aria-current={path === href ? 'page' : undefined} className="rounded-[0.6rem] px-3.5 py-2 font-medium hover:bg-white/50 aria-[current]:bg-navy aria-[current]:text-white">{text}</Link>)}
       </nav>
       {drives && <ModeSwitch />}
       <Link href="/profile" aria-label={`Your profile, ${user.name}`} className={`grid size-11 shrink-0 place-items-center rounded-full bg-white font-bold text-navy ${drives ? 'max-desk:hidden' : 'ml-auto'}`}>{initials(user.name)}</Link>
