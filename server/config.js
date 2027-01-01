@@ -2,15 +2,18 @@
 import { fileURLToPath } from 'node:url';
 import { dirname, join, resolve } from 'node:path';
 import { createApp, loadSecret, ensureAdmin } from './app.js';
+import { addDemo } from './demo.js';
 
 const env = process.env;
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const dataDir = env.DATA_DIR || join(root, 'data');
-export const database = env.DATABASE_URL ? { url: env.DATABASE_URL } : { dir: join(dataDir, 'pg') };
+// Online without DATABASE_URL the app still opens, on a database in memory: visitors can look around, nobody can sign up.
+export const temporary = Boolean(env.VERCEL) && !env.DATABASE_URL;
+export const database = env.DATABASE_URL ? { url: env.DATABASE_URL } : temporary ? {} : { dir: join(dataDir, 'pg') };
 
 export async function start() {
   const online = Boolean(env.VERCEL);
-  if (online && !(env.DATABASE_URL && env.SESSION_SECRET && env.ADMIN_PASSWORD)) throw new Error('Set DATABASE_URL, SESSION_SECRET and ADMIN_PASSWORD');
+  if (online && !(env.SESSION_SECRET && env.ADMIN_PASSWORD)) throw new Error('Set SESSION_SECRET and ADMIN_PASSWORD');
   const app = await createApp({
     database,
     publicDir: join(root, 'public'),
@@ -18,9 +21,11 @@ export async function start() {
     allowedDomain: env.ALLOWED_EMAIL_DOMAIN || 'uiu.ac.bd',
     secureCookie: online || env.NODE_ENV === 'production',
     behindProxy: online,
-    demo: env.DEMO === '1',
+    demo: env.DEMO === '1' || temporary,
+    temporary,
   });
   const email = env.ADMIN_EMAIL || 'admin@uiu.ac.bd';
   const password = await ensureAdmin(app.db, { email, password: env.ADMIN_PASSWORD });
+  if (temporary) await addDemo(app.db); // the same people get the same ids every time it starts
   return { ...app, firstLogin: password && { email, password } };
 }

@@ -206,7 +206,7 @@ function authPage(reg) {
   });
   const demo = h('div', { class: 'stack' });
   const look = (as, text) => h('button', { class: 'plain', type: 'button', onclick: act(async () => { await api('POST', '/demo', { as }); await loadMe(); location.hash = '#/'; }) }, text);
-  if (!reg) api('GET', '/demo').then(({ on }) => { if (on) demo.append(h('p', { class: 'sub' }, 'Just looking? Try it with a made-up student.'), h('div', { class: 'grid2' }, look('rider', 'Try as rider'), look('driver', 'Try as driver'))); }).catch(() => {});
+  if (!reg) api('GET', '/demo').then(({ on, temporary }) => { if (on) demo.append(h('p', { class: 'sub' }, temporary ? 'This is a preview. Try it with a made-up student; what you add is cleared from time to time.' : 'Just looking? Try it with a made-up student.'), h('div', { class: 'grid2' }, look('rider', 'Try as rider'), look('driver', 'Try as driver'))); }).catch(() => {});
   return h('div', { class: 'door' },
     h('div', { class: 'sign' }, h('p', {}, 'Share a bike to campus with verified UIU students.')),
     h('div', { class: 'road' }, pic('/scooter.svg')),

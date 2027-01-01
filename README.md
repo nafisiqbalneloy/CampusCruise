@@ -7,6 +7,8 @@
 **A verified, students-only ride-sharing platform for United International University (UIU).**
 Students with bikes offer rides, fellow students book them, and everyone stays inside a trusted campus community.
 
+**Live: [campuscruise-ten.vercel.app](https://campuscruise-ten.vercel.app)**. Press "Try as rider" or "Try as driver" to look around.
+
 > Started as the **System Analysis & Design Lab (CSE 3411)** project at UIU (full SRS, system models, Figma prototype) and now also a working full-stack app.
 
 ## Why Campus-Cruise?
@@ -81,7 +83,7 @@ Demo logins after `npm run seed` (password `password123`): `demo.rider@bscse.uiu
 
 ### Put it online
 
-The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index.js` for every `/api` request. Connect a Postgres database (Neon has a free plan in Vercel's Storage tab), then set `SESSION_SECRET` and `ADMIN_PASSWORD`. The tables are created on the first visit.
+The repo is ready for Vercel: `vercel.json` serves `public/` and runs `api/index.js` for every `/api` request. Connect a Postgres database (Neon has a free plan in Vercel's Storage tab), then set `SESSION_SECRET` and `ADMIN_PASSWORD`. The tables are created on the first visit. Until a database is connected, the site runs as a preview: visitors can try it with made-up students, sign-up stays closed, and the data is cleared whenever the server restarts.
 
 `npm test` runs 13 API tests (auth, permissions, seat limits, two requests for the last seat at once, negotiation, payments, ratings, matching, admin).
 

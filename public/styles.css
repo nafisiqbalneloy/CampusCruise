@@ -106,13 +106,13 @@ input:focus, select:focus, textarea:focus { outline: none; border-color: var(--i
 .stops li + li { margin-top: .5rem; }
 .stops::before { content: ""; position: absolute; left: .15rem; top: .42rem; bottom: .42rem; width: .7rem; background: radial-gradient(circle .35rem at 50% .35rem, var(--ink) 97%, #0000), radial-gradient(circle .35rem at 50% calc(100% - .35rem), var(--orange) 97%, #0000), linear-gradient(var(--ink), var(--ink)) 50% .3rem / 2px calc(100% - .7rem) no-repeat; }
 .ticket .by { font-size: 1rem; color: var(--soft); }
-.ticket .stub { display: flex; flex-direction: column; justify-content: space-between; gap: .75rem; text-align: center; padding: 1rem .6rem; background: var(--orange); color: var(--ink); border-left: 2px dashed #fff; }
-.ticket.out .stub { background: #ffcfa8; }
-.ticket.other .stub { background: #ffe0a8; }
-.stub .fare { font-size: 1.95rem; font-weight: 700; line-height: 1; }
-.stub small { display: block; font-size: .9375rem; line-height: 1.25; }
+.ticket .stub { display: flex; flex-direction: column; justify-content: space-between; gap: .75rem; text-align: center; padding: 1rem .6rem; background: #df570c; color: #fff; border-left: 2px dashed #fff; }
+.ticket.out .stub { background: #ffd8b8; color: #a23c04; }
+.ticket.other .stub { background: #ffe3b0; color: #8a4700; }
+.stub .fare { font-size: 2.05rem; font-weight: 700; line-height: 1; }
+.stub small { display: block; font-size: 1rem; font-weight: 600; line-height: 1.25; }
 .seats { display: flex; justify-content: center; gap: .2rem; margin-bottom: .2rem; }
-.seats svg { width: 1.5rem; height: 1.5rem; stroke: none; fill: currentColor; } .seats svg.gone { opacity: .32; }
+.seats svg { width: 1.5rem; height: 1.5rem; stroke: none; fill: currentColor; } .seats svg.gone { opacity: .45; }
 a.ticket:hover .stub { filter: brightness(1.08); }
 .match { display: inline-block; background: var(--lamp); border-radius: .35rem; padding: .05rem .5rem; font-size: .9375rem; font-weight: 600; margin-bottom: .6rem; }
 .ticket-foot { background: #fff; border-radius: .9rem; margin-top: -.5rem; padding: 1.2rem 1.1rem 1rem; }

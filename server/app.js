@@ -37,7 +37,7 @@ const int = (v, name, min, max) => {
   return n;
 };
 
-export async function createApp({ database = {}, publicDir, secret, allowedDomain = 'uiu.ac.bd', secureCookie = false, demo = false, behindProxy = false } = {}) {
+export async function createApp({ database = {}, publicDir, secret, allowedDomain = 'uiu.ac.bd', secureCookie = false, demo = false, temporary = false, behindProxy = false } = {}) {
   const db = await openDb(database);
   const q = {
     userById: id => db.get('SELECT id,name,email,student_id,phone,role,status,created_at FROM users WHERE id=?', id),
@@ -97,6 +97,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
 
   // --- auth & profile ---
   route('POST', '/api/register', async ctx => {
+    if (temporary) throw forbidden('Sign-up isn’t open yet. Use “Try as rider” or “Try as driver” for now.');
     if (!await allow(`register ${ctx.ip}`, 10, 60)) throw new HttpError(429, 'Too many sign-ups, try again later');
     const b = ctx.body;
     const email = str(b.email, 'Email', { max: 120 }).toLowerCase();
@@ -124,7 +125,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
   });
 
   // A live site nobody can enter shows nothing, so visitors may look around as a made-up rider or driver.
-  route('GET', '/api/demo', () => ({ data: { on: demo } }));
+  route('GET', '/api/demo', () => ({ data: { on: demo, temporary } }));
   route('POST', '/api/demo', async ctx => {
     if (!demo) throw notFound();
     if (!await allow(`demo ${ctx.ip}`, 30, 15)) throw new HttpError(429, 'Too many tries, wait a few minutes');
@@ -383,6 +384,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const m = await db.get('SELECT * FROM messages WHERE id=?', Number(ctx.params.id));
     if (!m || m.offer == null) throw notFound('Offer not found');
     const { b } = await bookingAccess(u, m.booking_id);
+    if (['rejected', 'cancelled'].includes(b.status)) throw bad('This chat is closed');
     if (m.sender_id === u.id) throw bad('The other person has to accept your offer');
     if (b.pay_status === 'paid') throw bad('Already paid; the fare can no longer change');
     await db.tx(async t => {
@@ -565,7 +567,8 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
       if (url.pathname.startsWith('/api/')) await handleApi(req, res, url);
       else if (req.method === 'GET' || req.method === 'HEAD') serveStatic(req, res, url);
       else throw new HttpError(405, 'Method not allowed');
-    } catch (e) {
+    } catch (err) {
+      const e = err instanceof URIError ? bad('That address is broken') : err;
       if (!(e instanceof HttpError)) console.error(e);
       const status = e instanceof HttpError ? e.status : 500;
       if (!res.headersSent) send(res, status, { error: e instanceof HttpError ? e.message : 'Something went wrong' });
