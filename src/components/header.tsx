@@ -1,7 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { initials } from '@/lib/format';
 import { Icon } from './icon';
 import { useMe } from './providers';
@@ -9,9 +9,14 @@ import { useMe } from './providers';
 const TABS = [['/', 'find', 'Find'], ['/trips', 'trips', 'My trips'], ['/drive', 'drive', 'Drive'], ['/profile', 'profile', 'Profile']] as const;
 
 export const TopBar = ({ home, children }: { home: string; children: ReactNode }) => (
-  <div className="h-[calc(4rem+env(safe-area-inset-top))]"><header className="bar top-0 bg-sky pt-[env(safe-area-inset-top)]"><div className="wrap flex h-16 items-center gap-6">
+  <div className="h-[calc(4rem+env(safe-area-inset-top))]"><header className="bar top-0 bg-sky pt-[env(safe-area-inset-top)] shadow-[0_2px_0_var(--color-navy)]"><div className="wrap flex h-16 items-center gap-6">
     <Link href={home} aria-label="CampusCruise home"><img src="/lockup.svg" alt="CampusCruise" className="h-[3.1rem] w-auto" /></Link>{children}
   </div></header></div>
+);
+
+/** The button at the right end of the header, for people who aren't logged in. */
+export const TopButton = ({ className = '', ...rest }: ComponentProps<typeof Link>) => (
+  <Link className={`inline-flex min-h-11 items-center rounded-control bg-navy px-4.5 font-bold whitespace-nowrap text-white hover:bg-navy-deep active:translate-y-px ${className}`} {...rest} />
 );
 
 /** The same header on every page: logo, menu and you. On phones the menu is at the bottom. */

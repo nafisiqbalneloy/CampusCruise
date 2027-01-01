@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import type { ReactNode } from 'react';
 import { TryButton } from '@/components/door';
-import { TopBar } from '@/components/header';
+import { TopBar, TopButton } from '@/components/header';
 import { Icon, Shape } from '@/components/icon';
 import { Progress } from '@/components/pieces';
 import { ButtonLink } from '@/components/ui';
@@ -45,9 +45,9 @@ export default async function Welcome() {
   const demo = demoIsOn();
   return <>
     <TopBar home="/">
-      <nav aria-label="Account" className="ml-auto flex items-center gap-4 font-medium">
-        <Link href="/login" className="inline-flex min-h-11 items-center px-1 underline underline-offset-4">Log in</Link>
-        <Link href="/register" className="hidden min-h-11 items-center rounded-control bg-navy px-4 font-bold text-white hover:bg-navy-deep desk:inline-flex">Sign up</Link>
+      <nav aria-label="Account" className="ml-auto flex items-center gap-3 font-medium whitespace-nowrap desk:gap-5">
+        <Link href="/login" className="inline-flex min-h-11 items-center underline underline-offset-4">Log in</Link>
+        <TopButton href="/register" className="max-[22rem]:hidden">Sign up</TopButton>
       </nav>
     </TopBar>
     <main className="-mb-[calc(5rem+env(safe-area-inset-bottom))] overflow-x-clip desk:mb-0">
