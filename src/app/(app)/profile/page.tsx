@@ -1,7 +1,8 @@
 'use client';
 import { useState } from 'react';
+import { UsualPayment } from '@/components/pay';
 import { LogOut, Notifications } from '@/components/pieces';
-import { useMe } from '@/components/providers';
+import { useMe, useMode } from '@/components/providers';
 import { ActionButton, Button, ButtonLink, Columns, Field, Form, Page, Panel } from '@/components/ui';
 import { api, send } from '@/lib/api';
 import { initials, rated } from '@/lib/format';
@@ -11,7 +12,7 @@ const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const STAMP = { approved: ['text-go', 'Verified'], pending: ['text-wait', 'Waiting'], rejected: ['text-alert', 'Not verified'], banned: ['text-alert', 'Banned'] } as const;
 
 export default function ProfilePage() {
-  const { user, vehicle, rating } = useMe(), [color, stamp] = STAMP[user.status], verified = user.status === 'approved', drives = vehicle?.status === 'approved';
+  const { user, vehicle, rating } = useMe(), [color, stamp] = STAMP[user.status], verified = user.status === 'approved', { mode, drives } = useMode(), driving = mode === 'drive';
   return (
     <Page><Columns>
       <div className="stack">
@@ -19,7 +20,7 @@ export default function ProfilePage() {
           <div className="bg-navy px-[1.1rem] py-3"><img src="/wordmark.svg" alt="" className="h-[1.9rem] brightness-0 invert" /></div>
           <div className="grid grid-cols-[auto_1fr] items-center gap-4 p-[1.1rem]">
             <div aria-hidden="true" className="grid h-23 w-19 place-items-center rounded-md bg-sky text-3xl font-bold">{initials(user.name)}</div>
-            <div><h1 className="text-[1.7rem]!">{user.name}</h1><p>ID {user.student_id}</p><p className="text-soft">{rating.n ? `Rated ${rated(rating)}` : 'No ratings yet'}</p>{drives && <p className="text-soft">Drives a {vehicle.model}</p>}</div>
+            <div><h1 className="text-[1.7rem]!">{user.name}</h1><p>ID {user.student_id}</p><p className="text-soft">{rating.n ? `Rated ${rated(rating)}` : 'No ratings yet'}</p></div>
           </div>
           <span className={`absolute right-4 bottom-3.5 -rotate-9 rounded-md border-3 border-double border-current px-2.5 text-lg font-bold opacity-85 ${color}`}>{stamp}</span>
         </section>
@@ -32,9 +33,10 @@ export default function ProfilePage() {
         </Panel>
       </div>
       <div className="stack">
-        {verified && <Classes />}
+        {driving && vehicle && <Panel><h2>Your bike</h2><p>{vehicle.model}, plate {vehicle.plate}</p><p className="text-soft">Licence {vehicle.license_no}</p></Panel>}
+        {verified && !driving && <><UsualPayment /><Classes /></>}
         <Notifications always why="New requests, replies, and when your ride starts." />
-        {verified && !drives && <ButtonLink look="plain" block href="/drive">Become a driver</ButtonLink>}
+        {verified && !drives && <ButtonLink look="plain" block href="/drive">{vehicle ? 'Your driver application' : 'Become a driver'}</ButtonLink>}
         <LogOut />
       </div>
     </Columns></Page>

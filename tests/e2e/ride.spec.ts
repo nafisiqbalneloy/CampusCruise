@@ -33,7 +33,8 @@ test('a ride from search to rating', async ({ browser, contextOptions }) => {
 
   // The driver offers a ride from Uttara.
   await logIn(driver, 'demo.driver@bscse.uiu.ac.bd', 'password123');
-  await driver.goto('/drive');
+  await expect(driver).toHaveURL('/drive'); // drivers start on their own page
+  await said(driver, 'Seat requests');
   await driver.getByRole('button', { name: 'Offer a ride' }).click();
   await driver.getByLabel('From: Choose a place').click();
   await driver.getByRole('button', { name: /^Uttara/ }).click();
@@ -69,9 +70,11 @@ test('a ride from search to rating', async ({ browser, contextOptions }) => {
   await rider.getByRole('button', { name: 'Send offer' }).click();
   await said(rider, 'You offered');
 
-  await driver.getByRole('link', { name: 'See 1 request' }).click();
-  await said(driver, 'Pick up at'); await shot(driver, 'request');
+  await expect(driver.getByText('1 student wants a seat')).toBeVisible({ timeout: 15_000 });
+  await said(driver, 'Pick up at'); await shot(driver, 'dashboard');
   await driver.getByRole('button', { name: 'Accept' }).click();
+  await said(driver, '1 rider confirmed');
+  await driver.locator('a.ticket').first().click();
   await said(driver, 'Confirmed');
   await driver.getByRole('link', { name: 'Chat' }).click();
   await driver.getByRole('button', { name: 'Accept' }).click();
@@ -89,14 +92,27 @@ test('a ride from search to rating', async ({ browser, contextOptions }) => {
   await driver.reload();
   await said(driver, 'Stop sharing location'); // carries on after a refresh
 
-  await rider.getByRole('button', { name: 'bKash' }).click();
-  await said(rider, 'transaction SBX-');
+  await rider.getByRole('button', { name: 'Rocket' }).click();
+  await said(rider, 'You’re paying by Rocket'); await shot(rider, 'pay');
   await rider.getByRole('button', { name: 'Send SOS' }).click();
   await rider.getByRole('button', { name: 'Send SOS now' }).click();
   await said(rider, 'SOS sent');
 
   await driver.getByRole('button', { name: 'We’ve arrived' }).click();
   await said(driver, 'You’ve arrived.');
+  await driver.getByRole('button', { name: 'I got the money' }).click();
+  await said(driver, 'paid by Rocket');
+  await expect(rider.getByText('has your payment')).toBeVisible({ timeout: 15_000 });
+  await driver.goto('/drive/earnings');
+  await said(driver, 'in the last 7 days'); await shot(driver, 'earnings');
+  await driver.goto('/drive/rides'); await said(driver, 'Your rides'); await shot(driver, 'rides');
+  await driver.goto('/profile'); await said(driver, 'Your bike'); await shot(driver, 'driver-profile');
+  // Drivers need a lift sometimes too.
+  await driver.getByRole('button', { name: 'Rider', exact: true }).click();
+  await said(driver, 'Where to');
+  await driver.reload(); await said(driver, 'Where to'); await shot(driver, 'driver-riding');
+  await driver.getByRole('button', { name: 'Driver', exact: true }).click();
+  await expect(driver).toHaveURL('/drive');
   await rider.goto('/trips'); await shot(rider, 'trips');
   await rider.getByRole('link', { name: 'Rate driver' }).first().click();
   await rider.getByLabel('5 stars').click(); await shot(rider, 'rate');

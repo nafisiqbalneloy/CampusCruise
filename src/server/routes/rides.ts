@@ -1,9 +1,10 @@
 import { and, desc, eq, gt, gte, inArray, lte, ne, sql } from 'drizzle-orm';
 import { Hono } from 'hono';
+import { isoDay, parse } from '../../lib/format.ts';
 import { decode, nearRoad, type Point } from '../../lib/geo.ts';
 import * as input from '../../lib/schemas.ts';
 import { approved, body, bookingById, driver, type Env, fail, firstName, idOf, isOnRide, query, ratingOf, rideById, rideFor } from '../context.ts';
-import { bookings, bookingView, locations, ratings, rides as rideTable, type Ride, rideView, routines, utcNow } from '../db/schema.ts';
+import { bookings, bookingView, locations, ratings, rides as rideTable, type Ride, rideView, routines, users, utcNow } from '../db/schema.ts';
 
 const WALK = 1500; // metres someone would go to meet the bike
 const point = (lat?: number | null, lng?: number | null): Point | null => (lat == null || lng == null ? null : { lat, lng });
@@ -98,11 +99,11 @@ export const rides = new Hono<Env>()
     const meet = point(b.p_lat, b.p_lng);
     if (meet && !b.pickup) throw fail(400, 'Pickup place is required');
     if (meet && ride.path && nearRoad(meet, decode(ride.path)).metres > 3000) throw fail(400, 'That pickup is too far from this route. Pick a spot closer to the line.');
-    const fresh = { seats: b.seats, fare: ride.fare * b.seats, pickup: meet ? b.pickup : null, p_lat: meet?.lat ?? null, p_lng: meet?.lng ?? null };
+    const fresh = { seats: b.seats, pay_method: me.pay_with, fare: ride.fare * b.seats, pickup: meet ? b.pickup : null, p_lat: meet?.lat ?? null, p_lng: meet?.lng ?? null };
     // Asking again after a "no" or a cancellation reuses the same booking.
     const [row] = await db.insert(bookings).values({ ride_id: ride.id, rider_id: me.id, ...fresh }).onConflictDoUpdate({
       target: [bookings.ride_id, bookings.rider_id],
-      set: { ...fresh, status: 'pending', pay_method: null, pay_status: 'unpaid', txn_id: null },
+      set: { ...fresh, status: 'pending', pay_status: 'unpaid', txn_id: null },
       setWhere: inArray(bookings.status, ['rejected', 'cancelled']),
     }).returning({ id: bookings.id });
     if (!row) throw fail(409, 'You already requested this ride');
@@ -140,4 +141,19 @@ export const rides = new Hono<Env>()
     const mine = await db.select().from(rideView).where(eq(rideView.driver_id, me.id)).orderBy(desc(rideView.depart_at)).limit(50);
     const asked = mine.length ? await db.select().from(bookingView).where(inArray(bookingView.ride_id, mine.map((r) => r.id))).orderBy(bookingView.id) : [];
     return c.json({ rides: mine.map((r) => ({ ...r, bookings: asked.filter((b) => b.ride_id === r.id) })) });
+  })
+  // Finished rides only. A day is a day in Dhaka.
+  .get('/my/earnings', driver, async (c) => {
+    const trips = await c.var.db.select({
+      id: bookings.id, ride_id: bookings.ride_id, rider: users.name, origin: rideTable.origin, destination: rideTable.destination,
+      depart_at: rideTable.depart_at, fare: bookings.fare, pay_method: bookings.pay_method, pay_status: bookings.pay_status,
+    }).from(bookings).innerJoin(rideTable, eq(rideTable.id, bookings.ride_id)).innerJoin(users, eq(users.id, bookings.rider_id))
+      .where(and(eq(rideTable.driver_id, c.var.me.id), eq(rideTable.status, 'done'), eq(bookings.status, 'accepted'))).orderBy(desc(rideTable.depart_at), desc(bookings.id));
+    const sum = (list: typeof trips) => list.reduce((n, t) => n + t.fare, 0);
+    const paid = trips.filter((t) => t.pay_status === 'paid'), on = (t: (typeof trips)[number]) => isoDay(parse(t.depart_at));
+    const days = Array.from({ length: 7 }, (_, i) => { const day = isoDay(new Date(Date.now() - (6 - i) * 864e5)); return { day, amount: sum(paid.filter((t) => on(t) === day)) }; });
+    return c.json({
+      today: days[6]!.amount, week: days.reduce((n, d) => n + d.amount, 0), month: sum(paid.filter((t) => on(t).slice(0, 7) === days[6]!.day.slice(0, 7))), total: sum(paid),
+      due: sum(trips.filter((t) => t.pay_status !== 'paid')), days, trips: trips.slice(0, 50),
+    });
   });

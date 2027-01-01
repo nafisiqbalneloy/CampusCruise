@@ -1,10 +1,11 @@
 'use client';
 // Shared by every page: who is logged in, live data, messages, and the location a driver is sharing.
 import { QueryCache, QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query';
-import { useRouter } from 'next/navigation';
+import { usePathname, useRouter } from 'next/navigation';
 import { createContext, type ReactNode, use, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import { Toaster, toast } from 'sonner';
 import { ApiError, api, send } from '@/lib/api';
+import { keepMode, type Mode } from '@/lib/mode';
 import { canPush, turnOnPush } from '@/lib/push';
 import type { Me } from '@/server/routes/account';
 
@@ -56,13 +57,23 @@ export function useMe() {
   return data;
 }
 
+// ---------- driving or riding ----------
+const ModeContext = createContext<[Mode, (m: Mode) => void]>(['ride', () => {}]);
+/** How they are using the app now. Only approved drivers have a choice. */
+export function useMode() {
+  const [chosen, choose] = use(ModeContext), drives = useMe().vehicle?.status === 'approved', path = usePathname(), router = useRouter();
+  const mode: Mode = drives && (chosen === 'drive' || path.startsWith('/drive')) ? 'drive' : 'ride';
+  return { mode, drives, change: (m: Mode) => { keepMode(m); choose(m); router.push(m === 'drive' ? '/drive' : '/'); } };
+}
+
 // ---------- the driver's location ----------
 type Sharing = { rideId: number | null; start: (rideId: number) => void; stop: () => void; resume: (rideId: number) => void };
 const SharingContext = createContext<Sharing | null>(null);
 export const useSharing = () => use(SharingContext) as Sharing;
 const QUIET = 'quiet-ride'; // the ride whose driver turned sharing off on purpose
 
-export function LoggedIn({ me, children }: { me: Me; children: ReactNode }) {
+export function LoggedIn({ me, driving = false, children }: { me: Me; driving?: boolean; children: ReactNode }) {
+  const mode = useState<Mode>(driving ? 'drive' : 'ride');
   const [rideId, setRideId] = useState<number | null>(null), watch = useRef<number | null>(null), timer = useRef<ReturnType<typeof setInterval>>(undefined);
   useEffect(() => { if (canPush() && Notification.permission === 'granted') turnOnPush().catch(() => {}); }, []);
 
@@ -108,5 +119,5 @@ export function LoggedIn({ me, children }: { me: Me; children: ReactNode }) {
   }, [rideId]);
 
   const value = useMemo(() => ({ ...sharing, rideId, stop: () => { if (rideId !== null) sessionStorage.setItem(QUIET, String(rideId)); sharing.stop(); } }), [sharing, rideId]);
-  return <First value={me}><SharingContext value={value}>{children}</SharingContext></First>;
+  return <First value={me}><ModeContext value={mode}><SharingContext value={value}>{children}</SharingContext></ModeContext></First>;
 }

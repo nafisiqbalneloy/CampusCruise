@@ -1,4 +1,3 @@
-import { randomBytes } from 'node:crypto';
 import { asc, desc, eq } from 'drizzle-orm';
 import { Hono } from 'hono';
 import * as input from '../../lib/schemas.ts';
@@ -31,7 +30,7 @@ export const bookings = new Hono<Env>()
       // Holding the ride row means two requests can't take the same last seat.
       await tx.select({ id: rides.id }).from(rides).where(eq(rides.id, ride.id)).for('update');
       const [now] = await tx.select().from(bookingView).where(eq(bookingView.id, id));
-      const { status, seats, pay_method, pay_status, ride: trip } = now!;
+      const { status, seats, pay_status, ride: trip } = now!;
       const set = (values: Partial<typeof table.$inferInsert>) => tx.update(table).set(values).where(eq(table.id, id));
       if (action === 'accept') {
         if (status !== 'pending' || trip.status !== 'open') throw fail(400, 'This request can no longer be accepted');
@@ -44,13 +43,14 @@ export const bookings = new Hono<Env>()
         if (closed(now!) || trip.status === 'started' || trip.status === 'done') throw fail(400, 'This booking cannot be cancelled now');
         await set({ status: 'cancelled' });
       } else {
-        if (status !== 'accepted' || pay_method !== 'cash' || pay_status === 'paid') throw fail(400, 'No cash payment to confirm');
+        if (status !== 'accepted' || pay_status === 'paid') throw fail(400, 'There is no payment to confirm');
         await set({ pay_status: 'paid' });
       }
     });
     const name = firstName(me.name);
     if (action === 'accept') await push.tell([rider_id], `${name} said yes`, 'Your seat is confirmed. Open the trip to chat and pay.', `/trip/${id}`);
     if (action === 'reject') await push.tell([rider_id], `${name} can’t take you`, 'Have a look at the other rides.', `/trip/${id}`);
+    if (action === 'paid') await push.tell([rider_id], `${name} got your payment`, `${ride.origin} to ${ride.destination}`, `/trip/${id}`);
     if (action === 'cancel') await push.tell([ride.driver_id], `${name} cancelled`, `${ride.origin} to ${ride.destination}`, `/ride/${ride.id}`);
     return c.json({ booking: (await bookingById(db, id))! });
   })
@@ -83,13 +83,14 @@ export const bookings = new Hono<Env>()
     });
     return c.json({ fare: offer });
   })
-  // Payments are a demo: no real money moves. bKash and Nagad get a made-up transaction number.
+  // How the rider pays. No money moves through CampusCruise yet: riders pay their driver directly, and it counts as paid
+  // once the driver says it arrived.
   .post('/bookings/:id/pay', approved, body(input.payment), async (c) => {
     const { db, me } = c.var, { method } = c.req.valid('json'), b = await bookingFor(db, me, idOf(c));
     if (me.id !== b.rider_id) throw fail(403, 'Only the rider pays');
     if (b.status !== 'accepted') throw fail(400, 'Pay after the driver accepts your request');
     if (b.pay_status === 'paid') throw fail(400, 'Already paid');
-    await db.update(table).set(method === 'cash' ? { pay_method: 'cash' } : { pay_method: method, pay_status: 'paid', txn_id: `SBX-${randomBytes(5).toString('hex').toUpperCase()}` }).where(eq(table.id, b.id));
+    await db.update(table).set({ pay_method: method }).where(eq(table.id, b.id));
     return c.json({ booking: (await bookingById(db, b.id))! });
   })
   .post('/sos', approved, body(input.sos), async (c) => {

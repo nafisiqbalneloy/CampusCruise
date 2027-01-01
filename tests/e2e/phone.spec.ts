@@ -5,7 +5,7 @@ test.beforeEach(async ({ page }) => {
   test.skip(test.info().project.name === 'computer', 'phones only');
   await page.route(/openfreemap|tile\.openstreetmap/, (r) => r.abort());
   await page.goto('/login');
-  await page.getByRole('button', { name: 'Try as driver' }).tap();
+  await page.getByRole('button', { name: 'Try as rider' }).tap();
   await page.waitForURL('/');
   await expect(page.locator('a.ticket').first()).toBeVisible();
 });

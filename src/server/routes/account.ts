@@ -61,6 +61,10 @@ export const account = new Hono<Env>()
     await c.var.db.update(users).set(c.req.valid('json')).where(eq(users.id, c.var.me.id));
     return c.json({ user: await userById(c.var.db, c.var.me.id) });
   })
+  .put('/me/pay', loggedIn, body(input.payment), async (c) => {
+    await c.var.db.update(users).set({ pay_with: c.req.valid('json').method }).where(eq(users.id, c.var.me.id));
+    return c.json({ ok: true });
+  })
   .post('/driver/apply', approved, body(input.bike), async (c) => {
     const { db, me } = c.var, bike = { ...c.req.valid('json'), status: 'pending' as const };
     await db.insert(vehicles).values({ user_id: me.id, ...bike }).onConflictDoUpdate({ target: vehicles.user_id, set: bike });

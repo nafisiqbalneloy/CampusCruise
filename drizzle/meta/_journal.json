@@ -8,6 +8,13 @@
       "when": 1798795935883,
       "tag": "0000_base",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798810507842,
+      "tag": "0001_payments",
+      "breakpoints": true
     }
   ]
 }

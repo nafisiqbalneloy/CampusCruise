@@ -19,7 +19,7 @@ export type Ctx = Context<Env>;
 export const fail = (status: ContentfulStatusCode, message: string) => new HTTPException(status, { message });
 
 // ---------- who is asking ----------
-const PUBLIC_USER = { id: users.id, name: users.name, email: users.email, student_id: users.student_id, phone: users.phone, role: users.role, status: users.status, is_demo: users.is_demo, created_at: users.created_at };
+const PUBLIC_USER = { id: users.id, name: users.name, email: users.email, student_id: users.student_id, phone: users.phone, role: users.role, status: users.status, is_demo: users.is_demo, pay_with: users.pay_with, created_at: users.created_at };
 export const userById = async (db: Db, id: number) => (await db.select(PUBLIC_USER).from(users).where(eq(users.id, id)))[0] ?? null;
 export const vehicleOf = async (db: Db, id: number) =>
   (await db.select({ model: vehicles.model, plate: vehicles.plate, license_no: vehicles.license_no, status: vehicles.status }).from(vehicles).where(eq(vehicles.user_id, id)))[0] ?? null;

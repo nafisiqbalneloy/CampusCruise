@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { api, send } from '@/lib/api';
+import { keepMode } from '@/lib/mode';
 import { TopBar, TopButton } from './header';
 import { ActionButton, Field, Form } from './ui';
 
 // A full page load, so the server hands over everything about the person who just came in.
-const enter = async () => { window.location.assign('/'); await new Promise(() => {}); };
+const enter = async () => { keepMode(null); window.location.assign('/'); await new Promise(() => {}); };
 
 /** Opens the app as a made-up student. */
 export const TryButton = ({ as, children }: { as: 'rider' | 'driver'; children: ReactNode }) => (

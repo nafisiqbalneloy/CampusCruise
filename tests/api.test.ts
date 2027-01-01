@@ -123,10 +123,13 @@ test('full ride lifecycle: post, search, book, accept, negotiate, pay, track, fi
   assert.equal(chat.data.fare, 50);
   assert.equal(chat.data.messages.length, 1);
 
-  // sandbox online payment
-  const paid = await rider.c.post(`/api/bookings/${bookingId}/pay`, { method: 'nagad' });
-  assert.equal(paid.data.booking.pay_status, 'paid');
-  assert.match(paid.data.booking.txn_id, /^SBX-/);
+  // the rider says how, and it counts once the driver has the money
+  const paid = await rider.c.post(`/api/bookings/${bookingId}/pay`, { method: 'rocket' });
+  assert.equal(paid.data.booking.pay_method, 'rocket');
+  assert.equal(paid.data.booking.pay_status, 'unpaid', 'choosing a way to pay is not paying');
+  assert.equal((await rider.c.patch(`/api/bookings/${bookingId}`, { action: 'paid' })).status, 403, 'riders cannot mark themselves as paid');
+  assert.equal((await driver.c.patch(`/api/bookings/${bookingId}`, { action: 'paid' })).data.booking.pay_status, 'paid');
+  assert.equal((await rider.c.post(`/api/bookings/${bookingId}/pay`, { method: 'cash' })).status, 400, 'already paid');
   assert.equal((await driver.c.post(`/api/messages/${offer.data.id}/accept`)).status, 400, 'fare locked after payment');
 
   // live tracking only once the ride has started
@@ -152,6 +155,27 @@ test('full ride lifecycle: post, search, book, accept, negotiate, pay, track, fi
 
 });
 
+test('drivers see what they earned and what is still to collect', async () => {
+  const { driver, rider } = await setup();
+  assert.equal((await rider.c.get('/api/my/earnings')).status, 403, 'drivers only');
+  assert.equal((await rider.c.put('/api/me/pay', { method: 'nagad' })).status, 200);
+  assert.equal((await rider.c.put('/api/me/pay', { method: 'gold' })).status, 400);
+  const trip = async (fare: number, paid: boolean, finish = true) => {
+    const ride = (await driver.c.post('/api/rides', { origin: 'Badda', destination: 'UIU Campus', depart_at: new Date().toISOString(), seats: 1, fare })).data.ride.id;
+    const b = (await rider.c.post(`/api/rides/${ride}/bookings`, { seats: 1 })).data.booking;
+    assert.equal(b.pay_method, 'nagad', 'starts with how they usually pay');
+    await driver.c.patch(`/api/bookings/${b.id}`, { action: 'accept' });
+    await driver.c.patch(`/api/rides/${ride}`, { action: 'start' });
+    if (finish) await driver.c.patch(`/api/rides/${ride}`, { action: 'finish' });
+    if (paid) await driver.c.patch(`/api/bookings/${b.id}`, { action: 'paid' });
+  };
+  await trip(60, true); await trip(40, true); await trip(50, false); await trip(70, false, false);
+  const { data } = await driver.c.get('/api/my/earnings');
+  assert.deepEqual([data.today, data.week, data.month, data.total, data.due], [100, 100, 100, 100, 50]);
+  assert.equal(data.days.length, 7);
+  assert.equal(data.trips.length, 3, 'rides still on the road are not counted yet');
+});
+
 test('seats cannot be oversold and cash payments need driver confirmation', async () => {
   const { ctx, admin, driver, rider } = await setup();
   const third = await signedInStudent(ctx, 3);
@@ -166,7 +190,7 @@ test('seats cannot be oversold and cash payments need driver confirmation', asyn
   await rider.c.post(`/api/bookings/${b1}/pay`, { method: 'cash' });
   let mine = (await rider.c.get('/api/my/bookings')).data.bookings[0];
   assert.equal(mine.pay_status, 'unpaid');
-  await driver.c.patch(`/api/bookings/${b1}`, { action: 'cash_received' });
+  await driver.c.patch(`/api/bookings/${b1}`, { action: 'paid' });
   mine = (await rider.c.get('/api/my/bookings')).data.bookings[0];
   assert.equal(mine.pay_status, 'paid');
 });

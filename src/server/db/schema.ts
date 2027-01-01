@@ -4,6 +4,8 @@ import { boolean, doublePrecision, index, integer, json, pgTable, pgView, text, 
 
 export const utcNow = (shift = '0') => sql<string>`utc_now(${shift}::interval)`;
 
+export const PAY_METHODS = ['cash', 'bkash', 'nagad', 'rocket'] as const;
+
 const id = () => integer().generatedByDefaultAsIdentity().primaryKey();
 const created = () => text().notNull().default(sql`utc_now()`);
 
@@ -18,6 +20,7 @@ export const users = pgTable('users', {
   status: text({ enum: ['pending', 'approved', 'rejected', 'banned'] }).notNull().default('pending'),
   created_at: created(),
   is_demo: boolean().notNull().default(false),
+  pay_with: text({ enum: PAY_METHODS }).notNull().default('cash'), // how they usually pay a driver
 });
 
 export const vehicles = pgTable('vehicles', {
@@ -62,9 +65,9 @@ const bookingColumns = {
   seats: integer().notNull().default(1),
   fare: integer().notNull(),
   status: text({ enum: ['pending', 'accepted', 'rejected', 'cancelled'] }).notNull().default('pending'),
-  pay_method: text({ enum: ['bkash', 'nagad', 'cash'] }),
+  pay_method: text({ enum: PAY_METHODS }),
   pay_status: text({ enum: ['unpaid', 'paid'] }).notNull().default('unpaid'),
-  txn_id: text(),
+  txn_id: text(), // for the day payments happen inside the app
   created_at: created(),
   pickup: text(),
   p_lat: doublePrecision(),

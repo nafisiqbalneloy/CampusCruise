@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import { and, count, eq, gt, inArray } from 'drizzle-orm';
 import { hashPassword } from './auth.ts';
 import type { Db } from './db/client.ts';
-import { rides, rideView, users, utcNow, vehicles } from './db/schema.ts';
+import { bookings, rides, rideView, users, utcNow, vehicles } from './db/schema.ts';
 import type { Geo } from './geo.ts';
 
 const SPOTS = { 'UIU Campus': [23.7975, 90.4497], Aftabnagar: [23.766, 90.429], Rampura: [23.7612, 90.4208], Badda: [23.7806, 90.4267], 'Gulshan 2': [23.7947, 90.4143] } as const;
@@ -21,6 +21,7 @@ const RIDES: [Who, Spot, Spot, hours: number, seats: number, fare: number, note:
   ['driver', 'Badda', 'UIU Campus', 4, 1, 50, ''],
   ['other', 'UIU Campus', 'Gulshan 2', 6, 1, 70, ''],
 ];
+const HISTORY = [[6, 60, 'cash', true], [4, 60, 'bkash', true], [3, 55, 'cash', true], [2, 60, 'nagad', true], [1, 60, 'rocket', false]] as const;
 const point = (s: Spot) => ({ lat: SPOTS[s][0], lng: SPOTS[s][1] });
 
 /** Creates the people if needed, and posts new rides once most of the old ones have left. */
@@ -45,6 +46,17 @@ export async function addDemo(db: Db, geo: Geo, password = randomBytes(24).toStr
         driver_id: ids[who], origin: from, destination: to, depart_at: at.toISOString().slice(0, 19).replace('T', ' '), seats, fare,
         note: `${note} This is a demo ride, not a real trip.`.trim(), o_lat: a.lat, o_lng: a.lng, d_lat: b.lat, d_lng: b.lng, ...road,
       });
+    }
+  }
+  const [past] = await db.select({ n: count() }).from(rides).where(and(eq(rides.driver_id, ids.driver), eq(rides.status, 'done'), gt(rides.depart_at, utcNow('-3 days'))));
+  if (!past!.n) {
+    const a = point('Aftabnagar'), b = point('UIU Campus'), road = await geo.road(a, b);
+    for (const [daysAgo, fare, pay_method, paid] of HISTORY) {
+      const [ride] = await db.insert(rides).values({
+        driver_id: ids.driver, origin: 'Aftabnagar', destination: 'UIU Campus', depart_at: utcNow(`-${daysAgo} days`), seats: 2, fare, status: 'done',
+        note: 'This is a demo ride, not a real trip.', o_lat: a.lat, o_lng: a.lng, d_lat: b.lat, d_lng: b.lng, ...road,
+      }).returning({ id: rides.id });
+      await db.insert(bookings).values({ ride_id: ride!.id, rider_id: ids.rider, fare, status: 'accepted', pay_method, pay_status: paid ? 'paid' : 'unpaid' });
     }
   }
   return ids;

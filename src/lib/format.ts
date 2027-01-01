@@ -3,7 +3,7 @@ import type { Rating } from '@/server/db/schema';
 
 const zone = 'Asia/Dhaka';
 const DAY = 864e5;
-export const money = (n: number) => `৳${n}`;
+export const money = (n: number) => `৳${n.toLocaleString('en-US')}`;
 export const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 export const first = (name: string) => name.split(' ')[0] ?? name;
 export const initials = (name: string) => name.split(/\s+/).map((w) => w[0]).slice(0, 2).join('').toUpperCase();

@@ -57,9 +57,9 @@ export const newRide = z.object({
 });
 export const rideAction = z.object({ action: z.enum(['start', 'finish', 'cancel'], 'Unknown action') });
 export const newBooking = z.object({ seats: whole('Seats', 1, 3).default(1), pickup: z.string().trim().max(100).optional(), p_lat: lat.optional(), p_lng: lng.optional() });
-export const bookingAction = z.object({ action: z.enum(['accept', 'reject', 'cancel', 'cash_received'], 'Unknown action') });
+export const bookingAction = z.object({ action: z.enum(['accept', 'reject', 'cancel', 'paid'], 'Unknown action') });
 export const newMessage = z.object({ body: z.string().trim().max(500, 'Keep messages under 500 characters').default(''), offer: whole('Offer', 0, 15_000).optional() });
-export const payment = z.object({ method: z.enum(['bkash', 'nagad', 'cash'], 'Choose bKash, Nagad or cash') });
+export const payment = z.object({ method: z.enum(['cash', 'bkash', 'nagad', 'rocket'], 'Choose cash, bKash, Nagad or Rocket') });
 export const newRating = z.object({ to_id: whole('Person', 1, 1e9), stars: whole('Stars', 1, 5), comment: z.string().trim().max(300, 'Keep the comment under 300 characters').default('') });
 export const sos = z.object({ ride_id: z.number().int().optional(), lat: lat.optional(), lng: lng.optional(), message: z.string().trim().max(200).default('') });
 export const complaint = z.object({ against_id: whole('Person', 1, 1e9), ride_id: z.number().int().optional(), body: line('Details', 600, 10) });

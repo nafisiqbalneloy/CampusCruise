@@ -17,6 +17,8 @@ Some students ride a bike to United International University (UIU). Others go th
 3. **Agree.** Chat with the driver and settle the fare.
 4. **Ride.** Watch the bike come to you on the map.
 
+Drivers get their own dashboard with seat requests, rides and earnings. They can switch to rider with one tap.
+
 Only students can join. An admin checks every student ID, and every driver's licence number.
 
 <p align="center">
@@ -59,7 +61,7 @@ To put it online, see [`.env.example`](.env.example) for the settings.
 
 ## Good to know
 
-- bKash and Nagad are only a demo. No real money moves.
+- No money moves through the app yet. Riders pay the driver directly, by cash, bKash, Nagad or Rocket, and the driver marks it as paid.
 - The driver has to keep the app open to share their location.
 - SOS alerts the admins, not the police. In danger, call 999.
 

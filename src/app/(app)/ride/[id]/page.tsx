@@ -3,14 +3,14 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
-import { Icon } from '@/components/icon';
 import { MapView, type Pin } from '@/components/map';
+import { RequestCard } from '@/components/driving';
 import { atEnd, atStart, Directions, endsOf, lineOf, Notifications, ReportButton, RideControls, Ticket, Verified } from '@/components/pieces';
 import { PlacePicker } from '@/components/places';
 import { useMe, useSharing } from '@/components/providers';
 import { ActionButton, Back, Button, ButtonLink, Columns, Page, Panel, Ready, Status, Stepper } from '@/components/ui';
 import { api, send } from '@/lib/api';
-import { first, money, plural, rated } from '@/lib/format';
+import { first } from '@/lib/format';
 import { decode, metres, nearRoad } from '@/lib/geo';
 import type { Place } from '@/lib/places';
 import { useSearch } from '@/lib/search';
@@ -34,7 +34,7 @@ function MyRide({ ride, bookings }: { ride: Ride; bookings: Booking[] }) {
   const { resume } = useSharing(), end = atEnd(ride);
   useEffect(() => { if (ride.status === 'started') resume(ride.id); }, [ride.status, ride.id, resume]);
   return (
-    <Page><Back href="/drive">Your rides</Back>
+    <Page><Back href="/drive/rides">Your rides</Back>
       <Columns>
         <div className="stack">
           <RideMap ride={ride} pickups={bookings.filter(alive).flatMap(pickupPin)} />
@@ -45,29 +45,10 @@ function MyRide({ ride, bookings }: { ride: Ride; bookings: Booking[] }) {
         <div className="stack">
           {ride.status === 'open' && <Notifications why="We’ll tell you when someone asks for a seat." />}
           <h2>Who wants to ride</h2>
-          {bookings.length ? bookings.map((b) => <Request key={b.id} b={b} ride={ride} />) : <p className="text-soft">No requests yet. You’ll see them here.</p>}
+          {bookings.length ? bookings.map((b) => <RequestCard key={b.id} b={b} ride={ride} />) : <p className="text-soft">No requests yet. You’ll see them here.</p>}
         </div>
       </Columns>
     </Page>
-  );
-}
-
-function Request({ b, ride }: { b: Booking; ride: Ride }) {
-  const act = (action: 'accept' | 'reject' | 'cash_received') => () => send(api.bookings[':id'].$patch({ param: { id: String(b.id) }, json: { action } }));
-  const paid = b.pay_status === 'paid' ? `paid by ${b.pay_method}` : b.pay_method === 'cash' ? 'paying cash' : 'not paid yet', yes = b.status === 'accepted';
-  return (
-    <Panel>
-      <div className="flex items-center justify-between gap-3"><h3>{b.rider.name}</h3><Status of={b.status} /></div>
-      <p className="text-soft">{plural(b.seats, 'seat')}, {money(b.fare)}, {paid}. Rider: {rated(b.rider.rating)}</p>
-      {b.pickup && <p className="flex items-center gap-1.5"><Icon name="pin" />Pick up at {b.pickup}</p>}
-      <div className="flex flex-wrap gap-2.5">
-        {b.status === 'pending' && ride.status === 'open' && <><ActionButton done={`${first(b.rider.name)} is in`} work={act('accept')}>Accept</ActionButton><ActionButton look="plain" done="Request declined" work={act('reject')}>Decline</ActionButton></>}
-        {yes && b.pay_method === 'cash' && b.pay_status === 'unpaid' && <ActionButton done="Marked as paid" work={act('cash_received')}>I got the cash</ActionButton>}
-        {alive(b) && <ButtonLink look="plain" href={`/trip/${b.id}`}>Chat</ButtonLink>}
-        {yes && coming(ride) && b.p_lat !== null && b.p_lng !== null && <Directions to={{ lat: b.p_lat, lng: b.p_lng }}>Go to pickup</Directions>}
-        {yes && ride.status === 'done' && <ButtonLink look="plain" href={`/rate/${ride.id}/${b.rider_id}`}>Rate rider</ButtonLink>}
-      </div>
-    </Panel>
   );
 }
 

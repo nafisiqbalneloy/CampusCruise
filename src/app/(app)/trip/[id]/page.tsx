@@ -4,7 +4,9 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useParams } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { MapView, type Pin } from '@/components/map';
+import { GotPaid } from '@/components/driving';
 import { Directions, driveOf, endsOf, lineOf, Notifications, OnMap, Progress, RideControls, Ticket, Verified } from '@/components/pieces';
+import { Payment } from '@/components/pay';
 import { whereAmI } from '@/components/places';
 import { useMe, useSharing } from '@/components/providers';
 import { ActionButton, Back, ConfirmButton, Button, OutLink, Page, Panel, Ready, SheetButton, Status, Stepper, useAction } from '@/components/ui';
@@ -37,7 +39,7 @@ function Trip({ b, phone }: { b: Booking; phone: string }) {
         </div>
         <div className="desk:col-start-2 desk:row-span-2"><Chat b={b} other={other} phone={phone} closed={closed} /></div>
         <div className="stack">
-          {yes && (rider ? <Payment b={b} /> : <RideControls ride={ride} />)}
+          {yes && (rider ? <Payment b={b} /> : <><RideControls ride={ride} /><GotPaid b={b} /></>)}
           {yes && ride.status === 'done' && <Link className="font-medium underline underline-offset-4" href={`/rate/${ride.id}/${rider ? ride.driver_id : b.rider_id}`}>Rate {other}</Link>}
           {!closed && ride.status !== 'done' && <Notifications why={`We’ll tell you when ${other} replies or the ride starts.`} />}
           {yes && ride.status !== 'done' && <Sos ride={ride.id} />}
@@ -123,20 +125,6 @@ function Offer({ b, other, close }: { b: Booking; other: string; close: () => vo
     <Stepper label="Total fare (৳)" value={fare} set={setFare} max={15_000} step={5} />
     <ActionButton block done="Offer sent" disabled={Number.isNaN(fare)} work={async () => { await send(api.bookings[':id'].messages.$post({ param: { id: String(b.id) }, json: { offer: fare } })); close(); }}>Send offer</ActionButton>
   </>;
-}
-
-const PAID_BY = { bkash: 'bKash', nagad: 'Nagad', cash: 'cash' };
-function Payment({ b }: { b: Booking }) {
-  if (b.pay_status === 'paid') return <Panel><h3>Paid</h3><p>By {PAID_BY[b.pay_method ?? 'cash']}{b.txn_id && `, transaction ${b.txn_id}`}.</p></Panel>;
-  if (b.pay_method === 'cash') return <Panel><h3>Paying cash</h3><p>Give the driver {money(b.fare)}. They’ll mark it as paid.</p></Panel>;
-  return (
-    <Panel><h3>How will you pay?</h3>
-      <div className="flex flex-wrap gap-2.5">{(['bkash', 'nagad', 'cash'] as const).map((method) => (
-        <ActionButton key={method} look="plain" done={method === 'cash' ? 'You’re paying cash' : 'Payment recorded'} work={() => send(api.bookings[':id'].pay.$post({ param: { id: String(b.id) }, json: { method } }))}>{method === 'cash' ? 'Cash' : PAID_BY[method]}</ActionButton>
-      ))}</div>
-      <p className="text-soft">bKash and Nagad are a demo here. No real money moves.</p>
-    </Panel>
-  );
 }
 
 const Sos = ({ ride }: { ride: number }) => (
