@@ -14,7 +14,9 @@ export const database = env.DATABASE_URL ? { url: env.DATABASE_URL } : temporary
 export async function start() {
   const online = Boolean(env.VERCEL);
   if (online && !(env.SESSION_SECRET && env.ADMIN_PASSWORD)) throw new Error('Set SESSION_SECRET and ADMIN_PASSWORD');
+  let shared;
   const app = await createApp({
+    beforeReply: temporary ? () => shared.save() : undefined,
     database,
     publicDir: join(root, 'public'),
     secret: loadSecret(dataDir),
@@ -26,6 +28,10 @@ export async function start() {
   });
   const email = env.ADMIN_EMAIL || 'admin@uiu.ac.bd';
   const password = await ensureAdmin(app.db, { email, password: env.ADMIN_PASSWORD });
-  if (temporary) await addDemo(app.db); // the same people get the same ids every time it starts
+  if (temporary) {
+    await addDemo(app.db); // the same people get the same ids in every copy
+    shared = (await import('./preview.js')).sharePreview(app.db);
+    app.handler = shared.wrap(app.handler);
+  }
   return { ...app, firstLogin: password && { email, password } };
 }

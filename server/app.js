@@ -37,7 +37,7 @@ const int = (v, name, min, max) => {
   return n;
 };
 
-export async function createApp({ database = {}, publicDir, secret, allowedDomain = 'uiu.ac.bd', secureCookie = false, demo = false, temporary = false, behindProxy = false } = {}) {
+export async function createApp({ database = {}, publicDir, secret, allowedDomain = 'uiu.ac.bd', secureCookie = false, demo = false, temporary = false, beforeReply, behindProxy = false } = {}) {
   const db = await openDb(database);
   const q = {
     userById: id => db.get('SELECT id,name,email,student_id,phone,role,status,created_at FROM users WHERE id=?', id),
@@ -546,6 +546,7 @@ export async function createApp({ database = {}, publicDir, secret, allowedDomai
     const body = req.method === 'GET' ? {} : await readBody(req);
     const ctx = { req, res, user, params, body, query: Object.fromEntries(url.searchParams), ip: (behindProxy && String(req.headers['x-forwarded-for'] || '').split(',')[0].trim()) || req.socket.remoteAddress || '?' };
     const out = await match.handler(ctx);
+    if (beforeReply && req.method !== 'GET') await beforeReply();
     send(res, out.status || 200, out.data);
   }
 

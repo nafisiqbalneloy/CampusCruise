@@ -16,6 +16,7 @@
   "license": "MIT",
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@vercel/functions": "^4.0.10",
     "pg": "^8.23.1"
   }
 }
